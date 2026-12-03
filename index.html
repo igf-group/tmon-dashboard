@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Heizungsanlage – Monitoring</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#1d2733;--muted:#5f6b78;--line:#e3e8ee;--blue:#1f6fb5;--orange:#e07b24;--red:#c0392b;--green:#2e8b57;--amber:#d39e00;--grey:#8a96a3}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 40px}
+header h1{font-size:1.45rem;margin:0 0 2px}header p{margin:0;color:var(--muted)}
+.status{margin:18px 0;padding:16px 18px;border-radius:12px;display:flex;gap:14px;align-items:center;color:#fff;font-size:1.1rem}
+.status .dot{width:16px;height:16px;border-radius:50%;background:#fff;opacity:.9;flex:none}
+.status small{display:block;opacity:.9;font-size:.85rem}
+.ok{background:var(--green)}.err{background:var(--red)}.stale{background:var(--grey)}.warn{background:var(--amber)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card .lbl{color:var(--muted);font-size:.9rem}.card .val{font-size:2.1rem;font-weight:650;margin:4px 0 2px}.card .sub{color:var(--muted);font-size:.85rem}
+h2{font-size:1.1rem;margin:26px 0 10px}
+.eff{display:grid;grid-template-columns:minmax(220px,1fr) 2fr;gap:14px}
+@media(max-width:720px){.eff{grid-template-columns:1fr}}
+.bar{position:relative;height:16px;border-radius:8px;background:linear-gradient(90deg,var(--red) 0 30%,var(--amber) 30% 45%,var(--green) 45% 100%);margin:14px 0 6px}
+.bar i{position:absolute;top:-6px;width:4px;height:28px;background:var(--ink);border-radius:2px}
+.scale{display:flex;justify-content:space-between;color:var(--muted);font-size:.8rem}
+.chart{height:280px}
+.help{background:#eef4fa;border:1px solid #d5e3f1;border-radius:12px;padding:14px 18px;font-size:.92rem}
+.help dt{font-weight:650;margin-top:8px}.help dd{margin:2px 0 0 0;color:#334}
+footer{margin-top:24px;color:var(--muted);font-size:.8rem}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:.85rem;margin-left:8px;vertical-align:middle}
+.seg a{padding:3px 10px;color:var(--ink);text-decoration:none;background:#fff}.seg a.on{background:var(--blue);color:#fff}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1 id="titel">Heizungsanlage</h1>
+  <p id="adresse"></p>
+</header>
+
+<div id="status" class="status stale"><span class="dot"></span><div id="statustext">Lade …</div></div>
+
+<div class="grid">
+  <div class="card"><div class="lbl">Draußen</div><div class="val" id="v_aussen">–</div><div class="sub">Außentemperatur</div></div>
+  <div class="card"><div class="lbl">Heizwasser zu den Wohnungen</div><div class="val" id="v_vorlauf">–</div><div class="sub" id="s_vorlauf">Vorlauftemperatur</div></div>
+  <div class="card"><div class="lbl">Warmwasser</div><div class="val" id="v_ww">–</div><div class="sub">Temperatur im Speicher</div></div>
+  <div class="card"><div class="lbl">Wärmepumpen in Betrieb</div><div class="val" id="v_wp">–</div><div class="sub">von 3 Außengeräten</div></div>
+</div>
+
+<h2>Wie effizient arbeitet die Anlage?</h2>
+<div class="eff">
+  <div class="card">
+    <div class="lbl" id="eff_lbl">Arbeitszahl</div>
+    <div class="val" id="v_az">–</div>
+    <div class="sub" id="eff_text"></div>
+    <div class="bar"><i id="az_marker" style="left:0;display:none"></i></div>
+    <div class="scale"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6+</span></div>
+  </div>
+  <div class="card"><div class="chart"><canvas id="c_az"></canvas></div></div>
+</div>
+
+<h2>Temperaturen der letzten 48 Stunden</h2>
+<div class="card"><div class="chart"><canvas id="c_temp"></canvas></div></div>
+
+<h2>Wärme und Strom je Tag
+  <span class="seg"><a href="#" data-t="7">7 Tage</a><a href="#" data-t="30">30 Tage</a><a href="#" data-t="365">1 Jahr</a></span>
+</h2>
+<div class="card"><div class="chart"><canvas id="c_tage"></canvas></div></div>
+
+<h2>So lesen Sie diese Seite</h2>
+<div class="help"><dl>
+  <dt>Arbeitszahl</dt><dd>Zeigt, wie viel Wärme die Wärmepumpen aus einer Kilowattstunde Strom erzeugen. Ein Wert von 3 bedeutet: aus 1 kWh Strom werden 3 kWh Wärme. Ab etwa 3 gilt eine Luft-Wasser-Wärmepumpe als gut eingestellt; im Winter ist der Wert niedriger, im Sommer höher.</dd>
+  <dt>Heizwasser (Vorlauf)</dt><dd>So warm ist das Wasser, das in die Fußbodenheizungen fließt. Die Anlage ist auf höchstens etwa 32 °C bei starkem Frost ausgelegt – je niedriger, desto effizienter.</dd>
+  <dt>Wärmepumpen in Betrieb</dt><dd>Die Anlage hat drei Außengeräte. Je nach Wärmebedarf laufen 0 bis 3 gleichzeitig; das ist normal.</dd>
+  <dt>Heizstab</dt><dd>Elektrische Zusatzheizung für sehr kalte Tage. Sie sollte nur selten laufen, weil sie deutlich mehr Strom braucht.</dd>
+</dl></div>
+
+<footer>
+  <p>Daten: Wärmepumpenmanager Stiebel Eltron, Übertragung alle 15 Minuten. Wärme- und Strommengen sind Rechenwerte des Wärmepumpenmanagers und keine geeichten Zählerstände.
+  Seite aktualisiert sich alle 5 Minuten. · Technisches Monitoring im Rahmen der DGNB-Zertifizierung · IGF Ingenieurgesellschaft mbH, Ibbenbüren</p>
+</footer>
+</div>
+
+<script>
+const API='https://ydwmvnwsdaoojsiobdae.supabase.co/functions/v1/tmon-dashboard';
+const HP=new URLSearchParams(location.hash.slice(1));
+const k=HP.get('k')||'';
+const TAGE=[7,30,365].includes(+HP.get('tage'))?+HP.get('tage'):30;
+function fail(t){const st=document.getElementById('status');st.className='status stale';document.getElementById('statustext').textContent=t;}
+async function load(){
+ if(k.length<16){fail('Kein Zugang – der Link ist unvollständig.');return;}
+ let r; try{r=await fetch(API+'?k='+encodeURIComponent(k)+'&tage='+TAGE,{cache:'no-store'});}catch(e){fail('Daten momentan nicht erreichbar. Bitte später erneut versuchen.');return;}
+ if(r.status===403){fail('Kein Zugang – dieser Link ist ungültig oder wurde deaktiviert.');return;}
+ if(!r.ok){fail('Daten momentan nicht verfügbar ('+r.status+').');return;}
+ render(await r.json());
+}
+const charts=[];
+function render(D){
+charts.splice(0).forEach(c=>c.destroy());
+const de = (x, d=1) => (x===null||x===undefined||isNaN(x)) ? '–' : Number(x).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmtDT = s => new Date(s).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+document.querySelectorAll('.seg a').forEach(a=>{a.href='#k='+encodeURIComponent(k)+'&tage='+a.dataset.t; a.classList.toggle('on',+a.dataset.t===TAGE);});
+
+const o = D.objekt||{};
+document.getElementById('titel').textContent = 'Heizungsanlage ' + (o.adresse ? o.adresse.split(',').pop().trim() : o.objekt||'');
+document.getElementById('adresse').textContent = (o.adresse||'') + ' · Wärmepumpen-Monitoring';
+document.title = 'Heizung ' + (o.adresse||o.objekt||'') + ' – Monitoring';
+
+// Status
+const st = document.getElementById('status'), stt = document.getElementById('statustext');
+const L = D.letzte, last = D.letzte_meldung ? new Date(D.letzte_meldung) : null;
+const ageMin = last ? (new Date(D.jetzt) - last)/60000 : Infinity;
+let cls='ok', txt='Anlage läuft – alles in Ordnung', sub='';
+if (!last) { cls='stale'; txt='Noch keine Daten empfangen'; }
+else if (ageMin > 60) { cls='stale'; txt='Keine aktuellen Daten'; sub='Letzte Meldung: '+fmtDT(last)+' – Übertragung oder Stromversorgung prüfen.'; }
+else if (!L || new Date(L.ts) < last) { cls='warn'; txt='Verbindung steht, die Anlage liefert noch keine Messwerte'; sub='Letzte Meldung: '+fmtDT(last); }
+else if (L.stoerung) { cls='err'; txt='Störung gemeldet'; sub='Seit '+fmtDT(L.ts)+'. Fachfirma ist informiert bzw. zu informieren.'; }
+if (cls==='ok') sub='Stand: '+fmtDT(last);
+st.className='status '+cls; stt.innerHTML = txt + (sub?'<small>'+sub+'</small>':'');
+
+// Kacheln
+if (L) {
+  document.getElementById('v_aussen').textContent = de(L.aussentemp_c)+' °C';
+  document.getElementById('v_vorlauf').textContent = de(L.vorlauf_c)+' °C';
+  document.getElementById('s_vorlauf').textContent = 'Vorlauf · zurück: '+de(L.ruecklauf_c)+' °C';
+  document.getElementById('v_ww').textContent = de(L.warmwasser_c)+' °C';
+  document.getElementById('v_wp').textContent = (L.verdichter_aktiv ?? '–');
+}
+
+// Effizienz
+const T = (D.tage||[]).filter(t=>t.anzahl_werte>=8);
+const S = D.summe||{};
+const waerme = (S.waerme_kwh||0)+(S.nhz_kwh||0), strom=(S.strom_kwh||0)+(S.nhz_kwh||0);
+const az = strom>0 ? waerme/strom : null;
+document.getElementById('eff_lbl').textContent = 'Arbeitszahl der letzten '+(TAGE>=365?'12 Monate':TAGE+' Tage');
+if (az) {
+  document.getElementById('v_az').textContent = de(az,1);
+  document.getElementById('eff_text').textContent = 'Aus 1 kWh Strom wurden '+de(az,1)+' kWh Wärme ('+de(waerme,0)+' kWh Wärme aus '+de(strom,0)+' kWh Strom).';
+  const m=document.getElementById('az_marker'); m.style.display='block'; m.style.left='calc('+Math.min(100,Math.max(0,(az-1)/5*100))+'% - 2px)';
+} else document.getElementById('eff_text').textContent='Noch nicht genug Daten für eine Auswertung.';
+
+Chart.defaults.font.family='system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+Chart.defaults.locale='de-DE';
+const dayLbl = T.map(t=>new Date(t.tag).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}));
+
+charts.push(new Chart(document.getElementById('c_az'),{type:'bar',data:{labels:dayLbl,datasets:[
+  {type:'line',label:'Ziel (ab 3 gut)',data:T.map(()=>3),borderColor:'#2e8b57',borderDash:[6,4],pointRadius:0,borderWidth:2},
+  {label:'Arbeitszahl je Tag',data:T.map(t=>t.arbeitszahl_tag),backgroundColor:T.map(t=>t.arbeitszahl_tag>=3?'#2e8b57':(t.arbeitszahl_tag>=2.5?'#d39e00':'#c0392b'))}]},
+  options:{maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>c.dataset.label+': '+de(c.raw,2)}}},scales:{y:{beginAtZero:true,suggestedMax:5,title:{display:true,text:'kWh Wärme je kWh Strom'}}}}}));
+
+const V = D.verlauf||[];
+charts.push(new Chart(document.getElementById('c_temp'),{type:'line',data:{labels:V.map(v=>new Date(v.ts).toLocaleString('de-DE',{weekday:'short',hour:'2-digit',minute:'2-digit'})),datasets:[
+  {label:'Draußen',data:V.map(v=>v.aussentemp_c),borderColor:'#1f6fb5',backgroundColor:'#1f6fb5'},
+  {label:'Heizwasser (Vorlauf)',data:V.map(v=>v.vorlauf_c),borderColor:'#e07b24',backgroundColor:'#e07b24'},
+  {label:'Warmwasser',data:V.map(v=>v.warmwasser_c),borderColor:'#8e44ad',backgroundColor:'#8e44ad'}]},
+  options:{maintainAspectRatio:false,elements:{point:{radius:0},line:{borderWidth:2,tension:.25}},interaction:{mode:'index',intersect:false},
+  plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>c.dataset.label+': '+de(c.raw)+' °C'}}},
+  scales:{x:{ticks:{maxTicksLimit:8}},y:{title:{display:true,text:'°C'}}}}}));
+
+charts.push(new Chart(document.getElementById('c_tage'),{type:'bar',data:{labels:dayLbl,datasets:[
+  {label:'Wärme erzeugt (kWh)',data:T.map(t=>(t.waerme_heizen_kwh||0)+(t.waerme_ww_kwh||0)),backgroundColor:'#e07b24'},
+  {label:'Strom Wärmepumpen (kWh)',data:T.map(t=>(t.strom_wp_heizen_kwh||0)+(t.strom_wp_ww_kwh||0)),backgroundColor:'#1f6fb5'},
+  {label:'Heizstab (kWh)',data:T.map(t=>(t.nhz_heizen_kwh||0)+(t.nhz_ww_kwh||0)),backgroundColor:'#c0392b'},
+  {type:'line',label:'Außentemperatur Tagesmittel (°C)',data:T.map(t=>t.aussentemp_mittel_c),borderColor:'#5f6b78',yAxisID:'y2',pointRadius:2,borderWidth:1.5}]},
+  options:{maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>c.dataset.label+': '+de(c.raw,c.dataset.yAxisID==='y2'?1:0)}}},
+  scales:{y:{beginAtZero:true,title:{display:true,text:'kWh je Tag'}},y2:{position:'right',grid:{drawOnChartArea:false},title:{display:true,text:'°C'}}}}}));
+}
+load();
+setInterval(load,5*60*1000);
+addEventListener('hashchange',()=>location.reload());
+</script>
+</body>
+</html>
