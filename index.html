@@ -208,9 +208,11 @@ function render(D){
   FD=D; charts.splice(0).forEach(c=>c.destroy());
   document.querySelectorAll('.seg a').forEach(a=>{a.href='#k='+encodeURIComponent(k)+'&tage='+a.dataset.t; a.classList.toggle('on',+a.dataset.t===TAGE);});
   const o=D.objekt||{};
-  $('titel').textContent='Heizungsanlage '+(o.adresse?o.adresse.split(',').pop().trim():(o.objekt||''));
-  $('adresse').textContent=(o.objekt&&o.objekt!=='TEST'?'Projekt '+o.objekt+' · ':'')+(o.adresse||'');
-  document.title='IGF MSR – '+(o.adresse||o.objekt||'Monitoring');
+  if(o.objekt==='TEST'){ $('titel').textContent='Heizungsanlage (Demo)'; $('adresse').textContent='Testdaten – synthetisch, keine reale Anlage'; }
+  else { const p=(o.adresse||'').split(',').map(s=>s.trim()).filter(Boolean); const ort=p.length>1?p[0]:'', str=p.length>1?p.slice(1).join(', '):(p[0]||o.objekt||'');
+    $('titel').textContent='Heizungsanlage '+str+(ort?', '+ort.split('-').pop():'');
+    $('adresse').textContent=(o.objekt?'Projekt '+o.objekt:'')+(ort?' · '+ort:''); }
+  document.title='IGF MSR – '+$('titel').textContent.replace('Heizungsanlage ','');
   $('hstand').textContent=D.letzte_meldung?'Letzte Meldung '+fmtDT(D.letzte_meldung):'';
 
   const st=$('status'), stt=$('statustext'), L=D.letzte, last=D.letzte_meldung?new Date(D.letzte_meldung):null;
