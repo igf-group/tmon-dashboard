@@ -54,8 +54,8 @@ details.fach>summary{cursor:pointer;padding:14px 0;font-family:"Exo 2",system-ui
 details.fach>summary::after{content:'+';font-size:1.5rem;color:var(--muted)}details.fach[open]>summary::after{content:'–'}
 details.fach>summary::-webkit-details-marker{display:none}
 .fach .note{color:var(--muted);font-size:.85rem;margin:0 0 12px}
-.kgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
-.k{border:1px solid var(--line);border-radius:10px;padding:10px 12px}.k .lbl{color:var(--muted);font-size:.8rem}.k .v{font-size:1.25rem;font-weight:650;margin-top:2px;white-space:nowrap}
+.kgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin-bottom:16px}
+.k{border:1px solid var(--line);border-radius:10px;padding:10px 12px}.k .lbl{color:var(--muted);font-size:.8rem}.k .v{font-size:1.25rem;font-weight:650;margin-top:2px;white-space:nowrap}.k .v.txt{font-size:1.05rem;white-space:normal;overflow-wrap:anywhere;line-height:1.25}
 .tw{overflow-x:auto;margin-bottom:16px}table.wp{border-collapse:collapse;width:100%;font-size:.9rem;min-width:520px}
 table.wp th,table.wp td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}table.wp th:first-child,table.wp td:first-child{text-align:left}
 table.wp thead th{color:var(--muted);font-weight:600}table.wp td.na{color:var(--grey);font-size:.82rem}
@@ -288,7 +288,7 @@ function renderFach(D){
    ['Arbeitszahl 12 Mon. (WPM)',num(W.wpm_az_12m),2,'']];
   const kg=$('fach_kpi'); kg.textContent='';
   kp.forEach(([l,v,d,u])=>{const c=document.createElement('div');c.className='k';const a=document.createElement('div');a.className='lbl';a.textContent=l;
-   const b=document.createElement('div');b.className='v';if(v===null){b.classList.add('na');b.textContent=NA;}else b.textContent=(d===null?v:de(v,d))+u;c.append(a,b);kg.append(c);});
+   const b=document.createElement('div');b.className='v';if(v===null){b.classList.add('na');b.textContent=NA;}else{b.textContent=(d===null?v:de(v,d))+u; if(d===null) b.classList.add('txt');}c.append(a,b);kg.append(c);});
   const rows=[['Vorlauf',n=>W['wp'+n+'_vl'],1,' °C'],['Rücklauf',n=>W['wp'+n+'_rl'],1,' °C'],
    ['Spreizung',n=>(num(W['wp'+n+'_vl'])!==null&&num(W['wp'+n+'_rl'])!==null)?W['wp'+n+'_vl']-W['wp'+n+'_rl']:null,1,' K'],
    ['Heißgas',n=>W['wp'+n+'_hg'],1,' °C'],['Hochdruck',n=>W['wp'+n+'_hd'],2,' bar'],['Niederdruck',n=>W['wp'+n+'_nd'],2,' bar'],
