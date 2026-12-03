@@ -119,6 +119,8 @@ table.wp thead th{color:var(--muted);font-weight:600}table.wp td.na{color:var(--
 
 <script>
 const API='https://ydwmvnwsdaoojsiobdae.supabase.co/functions/v1/tmon-dashboard';
+const de = (x, d=1) => (x===null||x===undefined||isNaN(x)) ? '–' : Number(x).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmtDT = s => new Date(s).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
 const HP=new URLSearchParams(location.hash.slice(1));
 const k=HP.get('k')||'';
 const TAGE=[7,30,365].includes(+HP.get('tage'))?+HP.get('tage'):30;
@@ -133,8 +135,6 @@ async function load(){
 const charts=[];
 function render(D){
 charts.splice(0).forEach(c=>c.destroy());
-const de = (x, d=1) => (x===null||x===undefined||isNaN(x)) ? '–' : Number(x).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
-const fmtDT = s => new Date(s).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
 document.querySelectorAll('.seg a').forEach(a=>{a.href='#k='+encodeURIComponent(k)+'&tage='+a.dataset.t; a.classList.toggle('on',+a.dataset.t===TAGE);});
 
 const o = D.objekt||{};
