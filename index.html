@@ -64,6 +64,20 @@ table.wp thead th{color:var(--muted);font-weight:600}table.wp td.na{color:var(--
 .fach h3{font-size:.98rem;margin:20px 0 8px}
 footer.band{margin-top:10px}footer.band .in{font-size:.8rem;opacity:.9;padding:18px 16px}footer.band img{height:34px}
 footer .ft{flex:1 1 320px;line-height:1.5}
+.zhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:6px}
+.badge{display:inline-block;border-radius:999px;padding:4px 12px;font-size:.82rem;font-family:system-ui,sans-serif;font-weight:600}
+.badge.entwurf{background:#fff4d6;color:#7a5b00;border:1px solid #f0d58a}.badge.fest{background:#e7f4ec;color:#1e6b43;border:1px solid #b9e0c8}
+.znote{color:var(--muted);font-size:.86rem;margin:0 0 10px}
+table.ziel{border-collapse:collapse;width:100%;font-size:.92rem}
+table.ziel th,table.ziel td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.ziel thead th{color:var(--muted);font-weight:600;font-size:.85rem}
+table.ziel td.ist{white-space:nowrap}table.ziel .h{display:block;color:var(--muted);font-size:.78rem;margin-top:2px}
+.tag{display:inline-block;font-size:.72rem;border-radius:4px;padding:1px 6px;margin-left:6px;background:#fff4d6;color:#7a5b00;vertical-align:1px}
+.bw{display:inline-block;border-radius:999px;padding:3px 10px;font-size:.8rem;font-weight:600;white-space:nowrap}
+.bw.ok{background:#e7f4ec;color:#1e6b43}.bw.bad{background:#fbe5e2;color:#9b2c20}.bw.na{background:#eef0f2;color:#5f6b78}.bw.offen{border:1px dashed #8a96a3;color:#5f6b78}.bw.info{background:#e6f0fa;color:#1f5f99}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:14px;margin-top:14px}
+.g2 h3{font-size:.98rem;margin:0 0 8px}
+@media(max-width:600px){table.ziel thead{display:none}table.ziel tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}table.ziel td{border:0;padding:3px 0}table.ziel td.ist{white-space:normal}}
 </style>
 </head>
 <body>
@@ -106,6 +120,17 @@ footer .ft{flex:1 1 320px;line-height:1.5}
 <span class="seg"><a href="#" data-t="7">7 Tage</a><a href="#" data-t="30">30 Tage</a><a href="#" data-t="365">1 Jahr</a></span>
 </h2>
 <div class="card"><div class="chart"><canvas id="c_tage"></canvas></div><div class="gapnote" id="n_tage"></div></div>
+
+
+<h2>Zielwerte im Vergleich</h2>
+<div class="card">
+<div class="zhead"><span class="znote" id="z_note" style="margin:0"></span><span class="badge" id="z_badge"></span></div>
+<table class="ziel" id="z_tab"></table>
+</div>
+<div class="g2">
+<div class="card"><h3>Heizkurve: Vorlauf über Außentemperatur</h3><div class="chart"><canvas id="c_hk"></canvas></div><div class="gapnote" id="n_hk"></div></div>
+<div class="card"><h3>Wärmeerzeugung kumuliert gegenüber Planung</h3><div class="chart"><canvas id="c_plan"></canvas></div><div class="gapnote" id="n_plan"></div></div>
+</div>
 
 <details class="fach" id="fach">
 <summary>Details für Fachleute</summary>
@@ -256,7 +281,9 @@ function render(D){
   const tds=legendMissing([
     {label:'Draußen',data:P.map(p=>p.v?num(p.v.aussentemp_c):null),borderColor:'#2f7fc1',backgroundColor:'#2f7fc1'},
     {label:'Heizwasser (Vorlauf)',data:P.map(p=>p.v?num(p.v.vorlauf_c):null),borderColor:'#e07b24',backgroundColor:'#e07b24'},
-    {label:'Warmwasser',data:P.map(p=>p.v?num(p.v.warmwasser_c):null),borderColor:'#8e44ad',backgroundColor:'#8e44ad'}]);
+    {label:'Warmwasser',data:P.map(p=>p.v?num(p.v.warmwasser_c):null),borderColor:'#8e44ad',backgroundColor:'#8e44ad'},
+    {label:'Vorlauf Soll',data:P.map(p=>p.v?num(p.v.vorlauf_soll):null),borderColor:'#e07b24',backgroundColor:'#e07b24',borderDash:[6,4],borderWidth:1.5},
+    {label:'Warmwasser Soll',data:P.map(p=>p.v?num(p.v.ww_soll):null),borderColor:'#8e44ad',backgroundColor:'#8e44ad',borderDash:[6,4],borderWidth:1.5}]);
   charts.push(new Chart($('c_temp'),{type:'line',data:{labels:P.map(p=>new Date(p.t).toLocaleString('de-DE',{weekday:'short',hour:'2-digit',minute:'2-digit'})),datasets:tds},
     options:{maintainAspectRatio:false,spanGaps:false,elements:{point:{radius:0},line:{borderWidth:2,tension:.25}},interaction:{mode:'index',intersect:false},
     plugins:{gapShade:{bands},legend:{position:'bottom'},tooltip:{callbacks:{label:c=>c.dataset.label+': '+(c.raw===null?'keine Daten':de(c.raw)+' °C')}}},
@@ -274,8 +301,68 @@ function render(D){
     scales:{y:{beginAtZero:true,title:{display:true,text:'kWh je Tag'}},y2:{position:'right',grid:{drawOnChartArea:false},title:{display:true,text:'°C'}}}}}));
   const m3=missNames(ds3); note('n_tage',dayNote(G).concat(m3.length?[{sw:'miss',t:'Nicht geliefert: '+m3.join(', '),warn:true}]:[]));
 
+  renderZiele(D,G,az);
   renderFach(D);
 }
+
+function renderZiele(D,G,az){
+  const Z=D.ziele||[], S=D.summe||{}, DT=D.detail_tage||[], T=D.tage||[];
+  const tab=$('z_tab'); tab.textContent='';
+  if(!Z.length){ $('z_note').textContent='Für dieses Objekt sind noch keine Zielwerte hinterlegt.'; $('z_badge').textContent=''; return; }
+  const entwurf=Z.some(z=>z.status==='entwurf');
+  const b=$('z_badge'); b.className='badge '+(entwurf?'entwurf':'fest');
+  b.textContent=entwurf?'Entwurf – Zielwerte noch nicht festgelegt':'Zielwerte festgelegt'+(Z[0].festgelegt_am?' am '+new Date(Z[0].festgelegt_am).toLocaleDateString('de-DE'):'');
+  $('z_note').textContent='Ist-Werte für den gewählten Zeitraum ('+(TAGE>=365?'12 Monate':TAGE+' Tage')+'). '+(entwurf?'Zielwerte aus den Planungsunterlagen, Festlegung durch die IGF-Bauleitung mit Gegenzeichnung von Fachfirma und Energieplaner steht aus.':'');
+  const mean=a=>{a=a.filter(v=>v!==null&&!isNaN(v));return a.length?a.reduce((s,v)=>s+v,0)/a.length:null;};
+  const hk=Z.find(z=>z.schluessel==='heizkurve'), hp=hk&&hk.parameter;
+  const tgt=x=>hp?hp.y1+(x-hp.x1)*(hp.y2-hp.y1)/(hp.x2-hp.x1):null;
+  const pts=(D.heizkurve||[]).filter(p=>p[0]!==null&&p[1]!==null&&p[0]<=15);
+  const ist={}, rows=[];
+  // je Prüfgröße: [Ist-Text, Bewertung]
+  const ev=(v,z)=>v===null?'na':((z.soll_min!==null&&v<z.soll_min)||(z.soll_max!==null&&v>z.soll_max))?'bad':'ok';
+  Z.forEach(z=>{ let txt=null, h='', bw='na';
+    if(z.status==='offen'){ txt='kein Messwert'; h='Nachweis manuell / Messung vor Ort'; bw='offen'; }
+    else if(z.schluessel==='heizkurve'){ const d=mean(pts.map(p=>p[1]-tgt(p[0]))); if(d!==null){ txt=(d>=0?'Ø +':'Ø ')+de(d,1)+' K zur Heizkurve'; h=pts.length+(TAGE<=30?' Stundenwerte':' Tageswerte')+', '+Math.round(100*pts.filter(p=>p[1]-tgt(p[0])>(z.soll_max??2)).length/pts.length)+' % über Toleranz'; bw=d>(z.soll_max??2)?'bad':'ok'; } }
+    else if(z.schluessel==='spreizung'){ let v=mean(DT.map(t=>num(t.spreizung_mittel_k))); if(v===null) v=mean((D.verlauf||[]).map(r=>num(r.vorlauf_c)!==null&&num(r.ruecklauf_c)!==null?r.vorlauf_c-r.ruecklauf_c:null)); if(v!==null){txt='Ø '+de(v,1)+' K'; bw=ev(v,z);} }
+    else if(z.schluessel==='arbeitszahl'){ if(az){txt=de(az,2); h=de((S.waerme_kwh||0)+(S.nhz_kwh||0),0)+' kWh Wärme / '+de((S.strom_kwh||0)+(S.nhz_kwh||0),0)+' kWh Strom'; bw=ev(az,z); if(G.some(g=>g.kind)) h+=' · Zeitraum mit Datenlücken';} }
+    else if(z.schluessel==='nhz_anteil'){ const w=(S.waerme_kwh||0)+(S.nhz_kwh||0); if(w>0){const v=100*(S.nhz_kwh||0)/w; txt=de(v,1)+' %'; h=de(S.nhz_kwh||0,0)+' kWh Heizstab'; bw=ev(v,z);} }
+    else if(z.schluessel==='nhz_bivalenz'){ if(D.nhz_info_vorhanden){const v=num(D.nhz_ueber_biv_h)||0; txt=de(v,1)+' h über '+de(z.parameter&&z.parameter.grenze_c!==undefined?z.parameter.grenze_c:-2,0)+' °C'; bw=ev(v,z);} }
+    else if(z.schluessel==='taktung'){ const r=[1,2,3].map(n=>{const s=DT.reduce((a,t)=>a+(num(t['wp'+n+'_starts'])||0),0), l=DT.reduce((a,t)=>a+(num(t['wp'+n+'_laufzeit_h'])||0),0); return l>0?s/l:null;});
+      if(r.some(v=>v!==null)){ const m=Math.max(...r.filter(v=>v!==null)); txt='max. '+de(m,1)+' Starts/h'; h=r.map((v,i)=>'WP '+(i+1)+': '+(v===null?NA:de(v,1))).join(' · '); bw=ev(m,z);} }
+    else if(z.schluessel==='waerme_plan'){ const pl=planTag(z); let a=0,p=0; G.forEach(g=>{ if(g.r&&!g.kind){ a+=(num(g.r.waerme_heizen_kwh)||0)+(num(g.r.waerme_ww_kwh)||0)+(num(g.r.nhz_heizen_kwh)||0)+(num(g.r.nhz_ww_kwh)||0); p+=pl(g.tag);} });
+      if(p>0&&a>0){ txt=de(a,0)+' kWh ('+Math.round(100*a/p)+' % vom Plan)'; h='Plan '+de(p,0)+' kWh Nutzenergie für vollständige Tage; Ist enthält Speicher- und Zirkulationsverluste'; bw='info'; } }
+    const tr=document.createElement('tr');
+    const c1=document.createElement('td'); c1.textContent=z.pruefgroesse; if(z.herleitung){const s=document.createElement('span');s.className='h';s.textContent=z.herleitung;c1.append(s);}
+    const c2=document.createElement('td'); c2.textContent=z.soll_text||''; if(z.status==='entwurf'){const s=document.createElement('span');s.className='tag';s.textContent='Entwurf';c2.append(s);}
+    const c3=document.createElement('td'); c3.className='ist'; c3.textContent=txt===null?NA:txt; if(h){const s=document.createElement('span');s.className='h';s.textContent=h;c3.append(s);}
+    const c4=document.createElement('td'); const s4=document.createElement('span'); s4.className='bw '+bw;
+    s4.textContent={ok:'eingehalten',bad:'nicht eingehalten',na:'keine Daten',offen:'offen',info:'zur Beurteilung'}[bw]; c4.append(s4);
+    tr.append(c1,c2,c3,c4); rows.push(tr);
+  });
+  const th=document.createElement('thead'), r0=document.createElement('tr'); ['Prüfgröße','Zielwert','Ist','Bewertung'].forEach(x=>{const e=document.createElement('th');e.textContent=x;r0.append(e);}); th.append(r0);
+  const tb=document.createElement('tbody'); rows.forEach(r=>tb.append(r)); tab.append(th,tb);
+
+  // Heizkurve als Punktwolke
+  const tol=hk&&hk.soll_max!==null?hk.soll_max:2;
+  const col=p=>{const d=p[1]-tgt(p[0]); return d>tol?'rgba(192,57,43,.65)':(d<-tol?'rgba(47,127,193,.65)':'rgba(46,139,87,.6)');};
+  const lx=[-12,15], ds=[{type:'scatter',label:'Vorlauf Ist ('+(TAGE<=30?'Stundenmittel':'Tagesmittel')+')',data:pts.map(p=>({x:p[0],y:p[1]})),pointBackgroundColor:pts.map(col),pointBorderWidth:0,pointRadius:3,backgroundColor:'rgba(46,139,87,.6)'}];
+  if(hp){ ds.push({type:'line',label:'Ziel-Heizkurve',data:lx.map(x=>({x,y:tgt(x)})),borderColor:'#283545',borderWidth:2,pointRadius:0});
+          ds.push({type:'line',label:'Toleranz +'+de(tol,0)+' K',data:lx.map(x=>({x,y:tgt(x)+tol})),borderColor:'#c0392b',borderDash:[6,4],borderWidth:1.5,pointRadius:0}); }
+  charts.push(new Chart($('c_hk'),{type:'scatter',data:{datasets:ds},options:{maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>'außen '+de(c.raw.x)+' °C → Vorlauf '+de(c.raw.y)+' °C'}}},
+    scales:{x:{type:'linear',min:-12,max:15,title:{display:true,text:'Außentemperatur °C'}},y:{title:{display:true,text:'Vorlauf °C'},suggestedMin:20,suggestedMax:40}}}}));
+  note('n_hk',pts.length?[{t:'Grün: im Ziel · Rot: mehr als '+de(tol,0)+' K über der Ziel-Heizkurve · Blau: deutlich darunter. Warmwasserladung ausgeblendet, soweit erkennbar.'}]:[{sw:'miss',t:'Keine Wertepaare Außen-/Vorlauftemperatur im Zeitraum',warn:true}]);
+
+  // Wärme kumuliert vs. Plan
+  const zp=Z.find(z=>z.schluessel==='waerme_plan'); const pl=zp?planTag(zp):null; let ca=0,cp=0;
+  const A=G.map(g=>{ if(!g.r) return null; ca+=(num(g.r.waerme_heizen_kwh)||0)+(num(g.r.waerme_ww_kwh)||0)+(num(g.r.nhz_heizen_kwh)||0)+(num(g.r.nhz_ww_kwh)||0); return Math.round(ca); });
+  const Pp=G.map(g=>{ if(!pl) return null; cp+=pl(g.tag); return Math.round(cp); });
+  const pds=legendMissing([{label:'Wärme erzeugt (Ist, kumuliert)',data:A,borderColor:'#e07b24',backgroundColor:'#e07b24',pointRadius:2,spanGaps:true},
+     {label:'Planung DIN 18599 (Nutzenergie, kumuliert)',data:Pp,borderColor:'#283545',backgroundColor:'#283545',borderDash:[6,4],pointRadius:0}]);
+  charts.push(new Chart($('c_plan'),{type:'line',data:{labels:dlab(G),datasets:pds},options:{maintainAspectRatio:false,plugins:{gapShade:{bands:dayBands(G)},legend:{position:'bottom'},tooltip:{callbacks:{label:c=>c.dataset.label+': '+de(c.raw,0)+' kWh'}}},scales:{y:{beginAtZero:true,title:{display:true,text:'kWh'}}}}}));
+  note('n_plan',dayNote(G).concat([{t:'Planung = Nutzenergie Heizung (Monatswerte) + Warmwasser (gleichmäßig). Ist liegt erwartungsgemäß darüber (Speicher-, Verteil- und Zirkulationsverluste).'}]));
+}
+function planTag(z){ const p=z.parameter||{}, hm=p.heizung_monat||[], ww=(p.ww_jahr||0)/365;
+  return tag=>{ const d=new Date(tag+'T00:00:00'), m=d.getMonth(), dim=new Date(d.getFullYear(),m+1,0).getDate(); return (hm[m]||0)/dim+ww; }; }
 
 function renderFach(D){
   const W=D.detail_aktuell||{};
