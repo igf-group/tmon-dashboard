@@ -30,6 +30,20 @@ h2{font-size:1.1rem;margin:26px 0 10px}
 footer{margin-top:24px;color:var(--muted);font-size:.8rem}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:.85rem;margin-left:8px;vertical-align:middle}
 .seg a{padding:3px 10px;color:var(--ink);text-decoration:none;background:#fff}.seg a.on{background:var(--blue);color:#fff}
+details.fach{margin-top:26px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 16px}
+details.fach>summary{cursor:pointer;padding:16px 0;font-weight:650;font-size:1.05rem;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:44px}
+details.fach>summary::after{content:'+';font-size:1.4rem;color:var(--muted)}details.fach[open]>summary::after{content:'–'}
+details.fach>summary::-webkit-details-marker{display:none}
+.fach .note{color:var(--muted);font-size:.85rem;margin:0 0 12px}
+.kgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.k{border:1px solid var(--line);border-radius:10px;padding:10px 12px}.k .lbl{color:var(--muted);font-size:.8rem}.k .v{font-size:1.25rem;font-weight:650;margin-top:2px;white-space:nowrap}
+.k .v.na{color:var(--grey);font-weight:500;font-size:.95rem}
+.tw{overflow-x:auto;margin-bottom:16px}table.wp{border-collapse:collapse;width:100%;font-size:.9rem;min-width:520px}
+table.wp th,table.wp td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}table.wp th:first-child,table.wp td:first-child{text-align:left}
+table.wp thead th{color:var(--muted);font-weight:600}table.wp td.na{color:var(--grey)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}.chip{border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:.85rem}
+.chip.on{background:#e7f4ec;border-color:#b9e0c8;color:#1e6b43}.chip.off{color:var(--muted)}.chip.na{color:var(--grey);border-style:dashed}
+.fach h3{font-size:.98rem;margin:18px 0 8px}
 </style>
 </head>
 <body>
@@ -67,6 +81,27 @@ footer{margin-top:24px;color:var(--muted);font-size:.8rem}
   <span class="seg"><a href="#" data-t="7">7 Tage</a><a href="#" data-t="30">30 Tage</a><a href="#" data-t="365">1 Jahr</a></span>
 </h2>
 <div class="card"><div class="chart"><canvas id="c_tage"></canvas></div></div>
+
+
+<details class="fach" id="fach">
+<summary>Details für Fachleute</summary>
+<p class="note">Rohwerte aus dem Wärmepumpenmanager (WPM). Felder mit „nicht verfügbar“ liefert die Anlage nicht oder noch nicht. Starts und Laufzeiten werden aus dem Verdichterstatus gezählt (Abtastung 10 s).</p>
+<h3>Anlage und Einstellungen</h3>
+<div class="kgrid" id="fach_kpi"></div>
+<h3>Je Wärmepumpe (aktueller Stand)</h3>
+<div class="tw"><table class="wp" id="fach_wp"></table></div>
+<h3>Pumpen und Betriebszustände</h3>
+<div class="chips" id="fach_chips"></div>
+<h3>Verdichterstarts je Tag</h3>
+<div class="chart"><canvas id="c_starts"></canvas></div>
+<h3>Laufzeit je Start (Taktung)</h3>
+<div class="chart"><canvas id="c_takt"></canvas></div>
+<h3>Abtauungen, Heizstab und EVU-Sperre je Tag</h3>
+<div class="chart"><canvas id="c_abtau"></canvas></div>
+<h3>Spreizung und Vorlauf-Abweichung vom Sollwert (Tagesmittel)</h3>
+<div class="chart"><canvas id="c_spreiz"></canvas></div>
+<p class="note" style="margin-top:12px">Orientierung: Mehr als etwa 3 Starts je Stunde und Gerät oder Laufzeiten unter 10 Minuten je Start deuten auf Takten hin. Spreizung bei Fußbodenheizung typisch 5–7 K. Eine dauerhaft positive Vorlauf-Abweichung spricht für eine zu hoch eingestellte Heizkurve.</p>
+</details>
 
 <h2>So lesen Sie diese Seite</h2>
 <div class="help"><dl>
@@ -165,7 +200,58 @@ charts.push(new Chart(document.getElementById('c_tage'),{type:'bar',data:{labels
   {type:'line',label:'Außentemperatur Tagesmittel (°C)',data:T.map(t=>t.aussentemp_mittel_c),borderColor:'#5f6b78',yAxisID:'y2',pointRadius:2,borderWidth:1.5}]},
   options:{maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>c.dataset.label+': '+de(c.raw,c.dataset.yAxisID==='y2'?1:0)}}},
   scales:{y:{beginAtZero:true,title:{display:true,text:'kWh je Tag'}},y2:{position:'right',grid:{drawOnChartArea:false},title:{display:true,text:'°C'}}}}}));
+
+renderFach(D);
 }
+let FD=null; const fcharts=[];
+const NA='nicht verfügbar';
+function num(x){return (x===null||x===undefined||x==='')?null:(isNaN(+x)?null:+x);}
+function renderFach(D){
+ FD=D; const W=D.detail_aktuell||{};
+ const betr={0:'Notbetrieb',1:'Bereitschaft',2:'Programmbetrieb',3:'Komfort',4:'Eco',5:'Warmwasser'};
+ const kp=[['Heizungsdruck',num(W.heizdruck_bar),2,' bar'],['Vorlauf Soll (HK 1)',num(W.hk1_soll),1,' °C'],['Vorlauf Abweichung',num(W.vl_abw_soll),1,' K'],
+  ['Spreizung Anlage',num(W.spreizung),1,' K'],['Puffer Soll',num(W.puffer_soll),1,' °C'],['Warmwasser Soll',num(W.ww_soll),1,' °C'],
+  ['Heizkurve Steigung HK 1',num(W.par_hk1_steigung),2,''],['Raumsoll Komfort / Eco',(num(W.par_hk1_komfort)!==null?de(W.par_hk1_komfort)+' / '+de(W.par_hk1_eco)+' °C':null),null,''],
+  ['Betriebsart',(num(W.par_betriebsart)!==null?(betr[W.par_betriebsart]||String(W.par_betriebsart)):null),null,''],['Sommerbetrieb ab',num(W.par_sommer_temp),1,' °C'],
+  ['Abtauungen heute',num(W.abtau_tag),0,''],['EVU-Sperre heute',num(W.evu_sperre_tag_h),1,' h'],['Heizstab heute',num(W.nhz_tag_h),1,' h'],
+  ['Arbeitszahl 12 Mon. (WPM)',num(W.wpm_az_12m),2,'']];
+ const kg=document.getElementById('fach_kpi'); kg.textContent='';
+ kp.forEach(([l,v,d,u])=>{const c=document.createElement('div');c.className='k';const a=document.createElement('div');a.className='lbl';a.textContent=l;
+  const b=document.createElement('div');b.className='v';if(v===null){b.classList.add('na');b.textContent=NA;}else b.textContent=(d===null?v:de(v,d))+u;c.append(a,b);kg.append(c);});
+ const rows=[['Vorlauf',n=>W['wp'+n+'_vl'],1,' °C'],['Rücklauf',n=>W['wp'+n+'_rl'],1,' °C'],
+  ['Spreizung',n=>(num(W['wp'+n+'_vl'])!==null&&num(W['wp'+n+'_rl'])!==null)?W['wp'+n+'_vl']-W['wp'+n+'_rl']:null,1,' K'],
+  ['Heißgas',n=>W['wp'+n+'_hg'],1,' °C'],['Hochdruck',n=>W['wp'+n+'_hd'],2,' bar'],['Niederdruck',n=>W['wp'+n+'_nd'],2,' bar'],
+  ['Volumenstrom',n=>W['wp'+n+'_vs'],1,' l/min'],['Wärmeleistung (berechnet)',n=>W['wp'+n+'_kw'],1,' kW'],
+  ['Starts heute',n=>W['wp'+n+'_starts_tag'],0,''],['Laufzeit heute',n=>W['wp'+n+'_lz_tag_h'],1,' h'],['Laufzeit gesamt Heizen',n=>W['wp'+n+'_lzges_hz'],0,' h']];
+ const t=document.getElementById('fach_wp'); t.textContent='';
+ const th=document.createElement('thead'),tr=document.createElement('tr');['','WP 1','WP 2','WP 3'].forEach(x=>{const e=document.createElement('th');e.textContent=x;tr.append(e);});th.append(tr);t.append(th);
+ const tb=document.createElement('tbody');
+ rows.forEach(([l,f,d,u])=>{const r=document.createElement('tr');const c0=document.createElement('td');c0.textContent=l;r.append(c0);
+  [1,2,3].forEach(n=>{const v=num(f(n));const c=document.createElement('td');if(v===null){c.className='na';c.textContent='–';}else c.textContent=de(v,d)+u;r.append(c);});tb.append(r);});
+ t.append(tb);
+ const ch=[['Heizkreispumpe 1','p_hkp1'],['Heizkreispumpe 2','p_hkp2'],['Pufferladepumpe 1','p_plp1'],['Pufferladepumpe 2','p_plp2'],['Warmwasserladepumpe','p_wwlp'],
+  ['Zirkulation','p_zirk'],['Abtauung','abtauung'],['Heizstab','nhz_aktiv'],['EVU-Sperre','evu_sperre'],['Sommerbetrieb','sommer']];
+ const cc=document.getElementById('fach_chips'); cc.textContent='';
+ ch.forEach(([l,k])=>{const v=W[k];const s=document.createElement('span');s.className='chip '+(v===null||v===undefined?'na':(v===true||+v===1?'on':'off'));
+  s.textContent=l+': '+(v===null||v===undefined?NA:(v===true||+v===1?'an':'aus'));cc.append(s);});
+ const det=document.getElementById('fach'); if(det.open) drawFach();
+}
+function drawFach(){
+ if(!FD) return; fcharts.splice(0).forEach(c=>c.destroy());
+ const T=FD.detail_tage||[]; const L=T.map(t=>new Date(t.tag).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}));
+ const col=['#1f6fb5','#e07b24','#8e44ad'];
+ const opt=(yt)=>({maintainAspectRatio:false,plugins:{legend:{position:'bottom'}},scales:{y:{beginAtZero:true,title:{display:true,text:yt}}}});
+ fcharts.push(new Chart(document.getElementById('c_starts'),{type:'bar',data:{labels:L,datasets:[1,2,3].map((n,i)=>({label:'WP '+n,data:T.map(t=>num(t['wp'+n+'_starts'])),backgroundColor:col[i]}))},options:opt('Starts je Tag')}));
+ fcharts.push(new Chart(document.getElementById('c_takt'),{type:'line',data:{labels:L,datasets:[1,2,3].map((n,i)=>({label:'WP '+n,data:T.map(t=>{const s=num(t['wp'+n+'_starts']),h=num(t['wp'+n+'_laufzeit_h']);return s&&h!==null?Math.round(h*60/s):null;}),borderColor:col[i],backgroundColor:col[i],pointRadius:2})).concat([{label:'Richtwert 10 min',data:T.map(()=>10),borderColor:'#c0392b',borderDash:[6,4],pointRadius:0}])},options:opt('Minuten je Start')}));
+ fcharts.push(new Chart(document.getElementById('c_abtau'),{type:'bar',data:{labels:L,datasets:[{label:'Abtauungen (Anzahl)',data:T.map(t=>num(t.abtauungen)),backgroundColor:'#7fb3e0',yAxisID:'y'},
+  {type:'line',label:'Abtaudauer (h)',data:T.map(t=>num(t.abtau_h)),borderColor:'#1f6fb5',yAxisID:'y2',pointRadius:2},
+  {type:'line',label:'Heizstab (h)',data:T.map(t=>num(t.nhz_h)),borderColor:'#c0392b',yAxisID:'y2',pointRadius:2},
+  {type:'line',label:'EVU-Sperre (h)',data:T.map(t=>num(t.evu_sperre_h)),borderColor:'#5f6b78',borderDash:[4,3],yAxisID:'y2',pointRadius:2}]},
+  options:{maintainAspectRatio:false,plugins:{legend:{position:'bottom'}},scales:{y:{beginAtZero:true,title:{display:true,text:'Anzahl'}},y2:{position:'right',beginAtZero:true,grid:{drawOnChartArea:false},title:{display:true,text:'Stunden'}}}}}));
+ fcharts.push(new Chart(document.getElementById('c_spreiz'),{type:'line',data:{labels:L,datasets:[{label:'Spreizung Vorlauf/Rücklauf (K)',data:T.map(t=>num(t.spreizung_mittel_k)),borderColor:'#e07b24',pointRadius:2},
+  {label:'Vorlauf Ist minus Soll (K)',data:T.map(t=>num(t.vl_abweichung_mittel_k)),borderColor:'#1f6fb5',pointRadius:2}]},options:{maintainAspectRatio:false,plugins:{legend:{position:'bottom'}},scales:{y:{title:{display:true,text:'Kelvin'}}}}}));
+}
+document.getElementById('fach').addEventListener('toggle',e=>{if(e.target.open) drawFach();});
 load();
 setInterval(load,5*60*1000);
 addEventListener('hashchange',()=>location.reload());
