@@ -229,7 +229,7 @@ function render(D){
     $('s_vorlauf').textContent='Vorlauf · zurück: '+(num(L.ruecklauf_c)===null?NA:de(L.ruecklauf_c)+' °C');
     setVal('v_ww',num(L.warmwasser_c),de(L.warmwasser_c)+' °C');
     setVal('v_wp',num(L.verdichter_aktiv),String(L.verdichter_aktiv));
-  }
+  } else { ['v_aussen','v_vorlauf','v_ww','v_wp'].forEach(id=>setVal(id,null)); $('s_vorlauf').textContent='Vorlauftemperatur'; }
 
   const G=dayGrid(D.tage||[],D), S=D.summe||{};
   const waerme=(S.waerme_kwh||0)+(S.nhz_kwh||0), strom=(S.strom_kwh||0)+(S.nhz_kwh||0), az=strom>0?waerme/strom:null;
