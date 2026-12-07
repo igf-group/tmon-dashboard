@@ -78,6 +78,22 @@ table.ziel td.ist{white-space:nowrap}table.ziel .h{display:block;color:var(--mut
 .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:14px;margin-top:14px}
 .g2 h3{font-size:.98rem;margin:0 0 8px}
 @media(max-width:600px){table.ziel thead{display:none}table.ziel tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}table.ziel td{border:0;padding:3px 0}table.ziel td.ist{white-space:normal}}
+
+/* Anlagenschema (live) – im Stil der übrigen Karten */
+details.fach.schema{margin-top:14px}
+.ssw{overflow-x:auto;margin:0 -4px}.ssw svg{display:block;width:100%;min-width:760px;height:auto}
+#ss .bx{fill:#fff;stroke:var(--line);stroke-width:1.4}#ss .bx.warn{stroke:var(--amber);stroke-width:2}#ss .bx.off{fill:#f6f7f9}#ss .bx.err{stroke:var(--red);stroke-width:2}
+#ss .t1{fill:var(--anth);font:600 17px "Exo 2",system-ui,sans-serif}#ss .t2{fill:var(--ink);font:500 14px system-ui,sans-serif}#ss .t3{fill:var(--muted);font:12.5px system-ui,sans-serif}
+#ss .big{fill:var(--ink);font:650 22px system-ui,sans-serif}#ss .miss{fill:var(--red)}#ss .on{fill:var(--green)}#ss .off{fill:var(--muted)}
+#ss .ln{fill:none;stroke-width:3;stroke-linecap:round}#ss .vl{stroke:var(--red)}#ss .ww{stroke:var(--orange)}
+#ss .ln.idle{opacity:.3}#ss .ln.act{stroke-dasharray:10 7;animation:ssflow .9s linear infinite}
+@keyframes ssflow{to{stroke-dashoffset:-17}}
+#ss .fan{transform-box:fill-box;transform-origin:center}#ss .fan.spin{animation:ssrot 1.4s linear infinite}
+@keyframes ssrot{to{transform:rotate(360deg)}}
+#ss .ring{fill:#fff;stroke-width:2}#ss .ring.ok{stroke:var(--grey)}#ss .ring.miss{stroke:var(--red)}
+.ssleg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0 14px;font-size:.84rem;color:var(--muted)}.ssleg i{display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:6px;vertical-align:3px}
+.sslink{font-size:.82rem;font-family:system-ui,sans-serif;font-weight:500;color:var(--blue);text-decoration:none;margin-left:auto;margin-right:14px}
+@media (prefers-reduced-motion:reduce){#ss .ln.act,#ss .fan.spin{animation:none}}
 </style>
 </head>
 <body>
@@ -131,6 +147,13 @@ table.ziel td.ist{white-space:nowrap}table.ziel .h{display:block;color:var(--mut
 <div class="card"><h3>Heizkurve: Vorlauf über Außentemperatur</h3><div class="chart"><canvas id="c_hk"></canvas></div><div class="gapnote" id="n_hk"></div></div>
 <div class="card"><h3>Wärmeerzeugung kumuliert gegenüber Planung</h3><div class="chart"><canvas id="c_plan"></canvas></div><div class="gapnote" id="n_plan"></div></div>
 </div>
+
+<details class="fach schema" id="schema">
+<summary>Anlagenschema (live)</summary>
+<p class="note" id="ss_head">Lade …</p>
+<div class="ssw"><svg id="ss" viewBox="0 0 1100 600" role="img" aria-label="Anlagenschema der Heizungs- und Warmwasseranlage mit aktuellen Werten"></svg></div>
+<div class="ssleg"><span><i style="background:#c0392b"></i>Heizwasser Vorlauf</span><span><i style="background:#e07b24"></i>Trinkwasser warm</span><span><i style="background:repeating-linear-gradient(90deg,#283545 0 6px,transparent 6px 10px)"></i>bewegte Linie = Pumpe läuft</span><span style="color:#c0392b">rot = Messwert fehlt</span><span style="color:#8a6a00">gelb umrandet = offener Punkt</span></div>
+</details>
 
 <details class="fach" id="fach">
 <summary>Details für Fachleute</summary>
@@ -301,10 +324,103 @@ function render(D){
     scales:{y:{beginAtZero:true,title:{display:true,text:'kWh je Tag'}},y2:{position:'right',grid:{drawOnChartArea:false},title:{display:true,text:'°C'}}}}}));
   const m3=missNames(ds3); note('n_tage',dayNote(G).concat(m3.length?[{sw:'miss',t:'Nicht geliefert: '+m3.join(', '),warn:true}]:[]));
 
+  renderSchema(D);
+  if(HP.get('ansicht')==='schema'&&!render._sch){ render._sch=1; const d=$('schema'); d.open=true; setTimeout(()=>d.scrollIntoView({behavior:'smooth',block:'start'}),300); }
   renderZiele(D,G,az);
   renderFach(D);
 }
 
+
+/* --- Strangschema live --- */
+function renderSchema(D){
+  const svg=$('ss'); if(!svg) return;
+  const L=D.letzte||{}, W=Object.assign({},D.detail_aktuell||{},L.weitere||{});
+  const v=x=>{const n=num(x);return (n===null||n<=-300)?null:n;};
+  const t=(x,d=1,u=' °C')=>v(x)===null?null:de(x,d)+u;
+  const esc=x=>String(x).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  const T=(x,y,cls,txt,anchor)=>`<text x="${x}" y="${y}" class="${cls}"${anchor?` text-anchor="${anchor}"`:''}>${esc(txt)}</text>`;
+  const V=(x,y,lbl,val,anchor)=> val===null?T(x,y,'t2 miss',lbl+': fehlt',anchor):T(x,y,'t2',lbl+' '+val,anchor);
+  const box=(x,y,w,h,k)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" class="bx ${k||''}"/>`;
+  const fan=(cx,cy,on)=>`<g transform="translate(${cx} ${cy})"><circle r="17" fill="#fff" stroke="${on?'#2e8b57':'#c3cad2'}" stroke-width="1.6"/><g class="fan${on?' spin':''}"><path d="M0 -12 C5 -10 5 -3 0 0 C-5 -3 -5 -10 0 -12Z M10.4 6 C10.6 11.4 4.4 12.4 0 0 C5.2 1.4 9 2.5 10.4 6Z M-10.4 6 C-9 2.5 -5.2 1.4 0 0 C-4.4 12.4 -10.6 11.4 -10.4 6Z" fill="${on?'#2e8b57':'#a3adb8'}"/></g></g>`;
+  const ring=(cx,cy,miss)=>`<circle cx="${cx}" cy="${cy}" r="8" class="ring ${miss?'miss':'ok'}"/>`;
+  const on=x=>num(x)===1||x===true;
+  const pPuf=on(W.p_plp1)||on(W.p_plp2), pWW=on(W.p_wwlp), pHK=on(W.p_hkp1)||on(W.p_hkp2);
+  const ln=(d,c,act)=>`<path d="${d}" class="ln ${c} ${act?'act':'idle'}"/>`;
+  let o='';
+  // Leitungen
+  o+=ln('M250 85H280M250 215H280M250 345H280M280 85V345M280 215H366','vl',pPuf||pWW);
+  o+=ln('M380 201V100H470','vl',pWW);
+  o+=ln('M394 215H430V370H470','vl',pPuf);
+  o+=ln('M720 370H790','vl',pHK);
+  o+=ln('M935 440V480','vl',pHK);
+  o+=ln('M720 100H790','ww',false);
+  o+=ln('M1080 100H1092V530H1080','ww',false);
+  // Wärmepumpen
+  [1,2,3].forEach((n,i)=>{ const y=30+i*130, kw=v(W['wp'+n+'_kw']), vl=v(W['wp'+n+'_vl']), rl=v(W['wp'+n+'_rl']);
+    const inWPM=vl!==null||kw!==null&&kw>0, lauf=kw!==null&&kw>0.3;
+    o+=box(20,y,230,110,inWPM?(lauf?'':'off'):'warn');
+    o+=T(36,y+28,'t1','WP '+n)+T(92,y+28,'t3','WPL-A 10.2');
+    if(!inWPM){ o+=T(36,y+56,'t2 miss','nicht im WPM')+T(36,y+80,'t3','Bauteiltausch ausstehend'); }
+    else{ o+=T(36,y+56,'t2 '+(lauf?'on':'off'),lauf?('läuft · '+de(kw,1)+' kW'):'aus');
+      o+=T(36,y+78,'t3','VL '+(vl===null?'–':de(vl,1))+' / RL '+(rl===null?'–':de(rl,1))+' °C');
+      const st=v(W['wp'+n+'_starts_tag']), lz=v(W['wp'+n+'_lz_tag_h']); o+=T(36,y+98,'t3','heute '+(st===null?'–':st)+' Starts · '+(lz===null?'–':de(lz,1))+' h'); }
+    o+=fan(222,y+30,lauf); o+=ring(265,y+55,false); });
+  // Sammelvorlauf + Ventil
+  const sv=v(W.vl_sammel_roh);
+  o+=ring(316,215,sv===null);
+  o+=T(300,248,sv===null?'t3 miss':'t3','Sammel-VL '+(sv===null?'fehlt':de(sv,1)+' °C'));
+  o+=T(300,266,'t3','Anlage-VL '+(t(L.vorlauf_c)||'–'));
+  o+=`<polygon points="366,215 380,201 394,215 380,229" fill="#fff" stroke="#283545" stroke-width="1.6"/>`;
+  o+=T(398,192,'t3',pWW?'→ Warmwasser laden':(pPuf?'→ Heizen':'Bereitschaft'));
+  // TWW-Speicher
+  const wwc=v(L.warmwasser_c), wws=v(W.ww_soll);
+  o+=box(470,30,250,140,(wwc!==null&&wws!==null&&wwc<wws-5)?'warn':'');
+  o+=T(486,58,'t1','TWW-Speicher');
+  o+=`<text x="486" y="92" class="big">${wwc===null?'–':de(wwc,1)+' °C'}</text>`+T(600,92,'t3',wws===null?'':'soll '+de(wws,0)+' °C');
+  o+=T(486,118,'t3','Frischwasser-Modul · Regler UVR610');
+  o+=T(486,138,'t3','Ladepumpe '+(pWW?'an':'aus'));
+  o+=T(486,158,on(W.nhz_aktiv)?'t3 miss':'t3','Heizstab '+(on(W.nhz_aktiv)?'AN':'aus'));
+  // Puffer
+  const pc=v(L.puffer_c), ps=v(W.puffer_soll);
+  o+=box(470,300,250,140,'');
+  o+=T(486,328,'t1','Puffer 1 + 2');
+  o+=`<text x="486" y="362" class="big">${pc===null?'–':de(pc,1)+' °C'}</text>`+T(600,362,'t3',ps===null?'':'soll '+de(ps,1)+' °C');
+  o+=T(486,388,'t3','Ladepumpen '+(pPuf?'an':'aus'));
+  o+=T(486,408,'t3','Heizstäbe 2 × 4,5 kW · '+(on(W.nhz_aktiv)?'AN':'aus'));
+  // Warmwasser / Zirkulation
+  o+=box(790,30,290,140,'warn');
+  o+=T(806,58,'t1','Warmwasser & Zirkulation');
+  o+=T(806,88,'t2 miss','TWW-Austritt: fehlt');
+  o+=T(806,112,'t2 miss','Zirkulation RL: fehlt');
+  o+=T(806,138,'t3','Werte im Regler UVR610, nicht im ISG');
+  o+=T(806,158,'t3','Zielwert ≥ 60 / ≥ 55 °C');
+  // Heizkreis
+  const hvl=v(L.vorlauf_c), hrl=v(L.ruecklauf_c), hs=v(W.hk1_soll), spr=(hvl!==null&&hrl!==null)?hvl-hrl:v(W.spreizung);
+  o+=box(790,300,290,140,'');
+  o+=T(806,328,'t1','Heizkreis');
+  o+=`<text x="806" y="362" class="big">${hvl===null?'–':de(hvl,1)+' °C'}</text>`+T(920,362,'t3',hs===null?'Vorlauf':'Vorlauf · soll '+de(hs,1)+' °C');
+  o+=T(806,390,'t2','Rücklauf '+(hrl===null?'–':de(hrl,1)+' °C')+' · Spreizung '+(spr===null?'–':de(spr,1)+' K'));
+  o+=T(806,414,'t3','Pumpe '+(pHK?'läuft':'aus')+' · Stratos MAXO + Mischer');
+  o+=fan(1052,328,pHK);
+  // Wohnungen
+  o+=box(790,480,290,100,'');
+  o+=T(806,508,'t1','14 Wohnungen');
+  o+=T(806,534,'t3','Fußbodenheizung emcal · Raumregler analog');
+  o+=T(806,556,'t3','Wärme-/Wasserzähler Metrona (Funk)');
+  // Außen + Heute
+  o+=box(20,430,230,70,'');
+  o+=T(36,458,'t3','Außentemperatur');
+  o+=`<text x="36" y="488" class="big">${t(L.aussentemp_c)||'–'}</text>`;
+  const wh=v(W.w_hz_tag), wwt=v(W.w_ww_tag), sh=v(W.s_hz_tag), swt=v(W.s_ww_tag);
+  const wsum=(wh||0)+(wwt||0), ssum=(sh||0)+(swt||0);
+  o+=box(300,480,420,100,'');
+  o+=T(316,508,'t1','Heute');
+  o+=T(316,534,'t2','Wärme '+de(wsum,0)+' kWh · Strom '+de(ssum,0)+' kWh'+(ssum>0?' · AZ '+de(wsum/ssum,2):''));
+  const flags=[on(W.abtauung)?'Abtauung':null,on(W.evu_sperre)?'EVU-Sperre':null,L.stoerung?'STÖRUNG':null].filter(Boolean);
+  o+=T(316,558,flags.length?'t3 miss':'t3',flags.length?flags.join(' · '):'keine Abtauung · keine EVU-Sperre · keine Störung');
+  svg.innerHTML=o;
+  $('ss_head').textContent='Stand '+(L.ts?fmtDT(L.ts):'–')+' · Werte alle 15 Minuten aus dem Wärmepumpenmanager · Rechenwerte, nicht geeicht';
+}
 function renderZiele(D,G,az){
   const Z=D.ziele||[], S=D.summe||{}, DT=D.detail_tage||[], T=D.tage||[];
   const tab=$('z_tab'); tab.textContent='';
@@ -324,6 +440,10 @@ function renderZiele(D,G,az){
     if(z.status==='offen'){ txt='kein Messwert'; h='Nachweis manuell / Messung vor Ort'; bw='offen'; }
     else if(z.schluessel==='heizkurve'){ const d=mean(pts.map(p=>p[1]-tgt(p[0]))); if(d!==null){ txt=(d>=0?'Ø +':'Ø ')+de(d,1)+' K zur Heizkurve'; h=pts.length+(TAGE<=30?' Stundenwerte':' Tageswerte')+', '+Math.round(100*pts.filter(p=>p[1]-tgt(p[0])>(z.soll_max??2)).length/pts.length)+' % über Toleranz'; bw=d>(z.soll_max??2)?'bad':'ok'; } }
     else if(z.schluessel==='spreizung'){ let v=mean(DT.map(t=>num(t.spreizung_mittel_k))); if(v===null) v=mean((D.verlauf||[]).map(r=>num(r.vorlauf_c)!==null&&num(r.ruecklauf_c)!==null?r.vorlauf_c-r.ruecklauf_c:null)); if(v!==null){txt='Ø '+de(v,1)+' K'; bw=ev(v,z);} }
+    else if(z.schluessel==='arbeitszahl_hz'||z.schluessel==='arbeitszahl_ww'){ const hz=z.schluessel==='arbeitszahl_hz', p=z.parameter||{}; let w=0,s=0,n=0;
+      G.forEach(g=>{ if(!g.r||g.kind) return; const ta=num(g.r.aussentemp_mittel_c); if(hz&&p.aussen_min_c!==undefined&&(ta===null||ta<p.aussen_min_c||ta>p.aussen_max_c)) return;
+        const wk=num(hz?g.r.waerme_heizen_kwh:g.r.waerme_ww_kwh), sk=num(hz?g.r.strom_wp_heizen_kwh:g.r.strom_wp_ww_kwh); if(wk===null||!sk) return; w+=wk; s+=sk; n++; });
+      if(s>0){ const vv=w/s; txt=de(vv,2); h=de(w,0)+' kWh Wärme / '+de(s,0)+' kWh Strom · '+n+(n===1?' Tag':' Tage')+(hz&&p.aussen_min_c!==undefined?' mit Ø '+p.aussen_min_c+' bis '+p.aussen_max_c+' °C außen':''); bw=ev(vv,z);} }
     else if(z.schluessel==='arbeitszahl'){ if(az){txt=de(az,2); h=de((S.waerme_kwh||0)+(S.nhz_kwh||0),0)+' kWh Wärme / '+de((S.strom_kwh||0)+(S.nhz_kwh||0),0)+' kWh Strom'; bw=ev(az,z); if(G.some(g=>g.kind)) h+=' · Zeitraum mit Datenlücken';} }
     else if(z.schluessel==='nhz_anteil'){ const w=(S.waerme_kwh||0)+(S.nhz_kwh||0); if(w>0){const v=100*(S.nhz_kwh||0)/w; txt=de(v,1)+' %'; h=de(S.nhz_kwh||0,0)+' kWh Heizstab'; bw=ev(v,z);} }
     else if(z.schluessel==='nhz_bivalenz'){ if(D.nhz_info_vorhanden){const v=num(D.nhz_ueber_biv_h)||0; txt=de(v,1)+' h über '+de(z.parameter&&z.parameter.grenze_c!==undefined?z.parameter.grenze_c:-2,0)+' °C'; bw=ev(v,z);} }
