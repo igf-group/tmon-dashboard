@@ -94,6 +94,15 @@ details.fach.schema{margin-top:14px}
 .ssleg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0 14px;font-size:.84rem;color:var(--muted)}.ssleg i{display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:6px;vertical-align:3px}
 .sslink{font-size:.82rem;font-family:system-ui,sans-serif;font-weight:500;color:var(--blue);text-decoration:none;margin-left:auto;margin-right:14px}
 @media (prefers-reduced-motion:reduce){#ss .ln.act,#ss .fan.spin{animation:none}}
+
+/* Offene Punkte */
+table.op{border-collapse:collapse;width:100%;font-size:.92rem}
+table.op th,table.op td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.op thead th{color:var(--muted);font-weight:600;font-size:.85rem}
+table.op td.wer{white-space:nowrap;color:var(--muted)}table.op .h{display:block;color:var(--muted);font-size:.78rem;margin-top:2px}
+table.op tr.done td{color:var(--grey)}table.op tr.done td.p{text-decoration:line-through}
+.bw.arb{background:#fff4d6;color:#7a5b00}
+@media(max-width:600px){table.op thead{display:none}table.op tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}table.op td{border:0;padding:3px 0}}
 </style>
 </head>
 <body>
@@ -146,6 +155,12 @@ details.fach.schema{margin-top:14px}
 <div class="g2">
 <div class="card"><h3>Heizkurve: Vorlauf über Außentemperatur</h3><div class="chart"><canvas id="c_hk"></canvas></div><div class="gapnote" id="n_hk"></div></div>
 <div class="card"><h3>Wärmeerzeugung kumuliert gegenüber Planung</h3><div class="chart"><canvas id="c_plan"></canvas></div><div class="gapnote" id="n_plan"></div></div>
+</div>
+
+<h2>Offene Punkte</h2>
+<div class="card">
+<p class="znote" id="op_note"></p>
+<table class="op" id="op_tab"></table>
 </div>
 
 <details class="fach schema" id="schema">
@@ -325,6 +340,7 @@ function render(D){
   const m3=missNames(ds3); note('n_tage',dayNote(G).concat(m3.length?[{sw:'miss',t:'Nicht geliefert: '+m3.join(', '),warn:true}]:[]));
 
   renderSchema(D);
+  renderOP(D);
   if(HP.get('ansicht')==='schema'&&!render._sch){ render._sch=1; const d=$('schema'); d.open=true; setTimeout(()=>d.scrollIntoView({behavior:'smooth',block:'start'}),300); }
   renderZiele(D,G,az);
   renderFach(D);
@@ -420,6 +436,24 @@ function renderSchema(D){
   o+=T(316,558,flags.length?'t3 miss':'t3',flags.length?flags.join(' · '):'keine Abtauung · keine EVU-Sperre · keine Störung');
   svg.innerHTML=o;
   $('ss_head').textContent='Stand '+(L.ts?fmtDT(L.ts):'–')+' · Werte alle 15 Minuten aus dem Wärmepumpenmanager · Rechenwerte, nicht geeicht';
+}
+
+/* --- Offene Punkte --- */
+function renderOP(D){
+  const P=D.offene_punkte||[], tab=$('op_tab'); if(!tab) return; tab.textContent='';
+  const offen=P.filter(p=>p.status!=='erledigt').length;
+  $('op_note').textContent=P.length?(offen+(offen===1?' Punkt':' Punkte')+' offen, '+(P.length-offen)+' erledigt. Gepflegt von der IGF-Bauleitung.'):'Keine offenen Punkte hinterlegt.';
+  if(!P.length) return;
+  const th=document.createElement('thead'), r0=document.createElement('tr'); ['Bereich','Punkt','Zuständig','Stand'].forEach(x=>{const e=document.createElement('th');e.textContent=x;r0.append(e);}); th.append(r0);
+  const tb=document.createElement('tbody');
+  P.forEach(p=>{ const tr=document.createElement('tr'); if(p.status==='erledigt') tr.className='done';
+    const c1=document.createElement('td'); c1.textContent=p.bereich||'';
+    const c2=document.createElement('td'); c2.className='p'; c2.textContent=p.punkt; if(p.bemerkung){const s=document.createElement('span');s.className='h';s.textContent=p.bemerkung;c2.append(s);}
+    const c3=document.createElement('td'); c3.className='wer'; c3.textContent=p.zustaendig||'';
+    const c4=document.createElement('td'); const b=document.createElement('span'); b.className='bw '+(p.status==='erledigt'?'ok':p.status==='in Arbeit'?'arb':'offen');
+    b.textContent=p.status==='erledigt'?('erledigt'+(p.erledigt_am?' '+new Date(p.erledigt_am+'T00:00:00').toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'')):p.status; c4.append(b);
+    tr.append(c1,c2,c3,c4); tb.append(tr); });
+  tab.append(th,tb);
 }
 function renderZiele(D,G,az){
   const Z=D.ziele||[], S=D.summe||{}, DT=D.detail_tage||[], T=D.tage||[];
