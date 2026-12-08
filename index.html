@@ -95,6 +95,14 @@ details.fach.schema{margin-top:14px}
 .sslink{font-size:.82rem;font-family:system-ui,sans-serif;font-weight:500;color:var(--blue);text-decoration:none;margin-left:auto;margin-right:14px}
 @media (prefers-reduced-motion:reduce){#ss .ln.act,#ss .fan.spin{animation:none}}
 
+/* Plausibilitaet */
+table.pl{border-collapse:collapse;font-size:.88rem;min-width:100%}
+table.pl th,table.pl td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+table.pl th:first-child,table.pl td:first-child{text-align:left;white-space:normal;min-width:220px}
+table.pl thead th{color:var(--muted);font-weight:600;font-size:.8rem}
+table.pl td .h{display:block;color:var(--muted);font-size:.76rem;margin-top:2px}
+.pz{display:inline-block;min-width:26px;border-radius:6px;padding:2px 6px;font-weight:700;font-size:.8rem;cursor:help}
+.pz.ok{background:#e7f4ec;color:#1e6b43}.pz.warnung{background:#fff4d6;color:#7a5b00}.pz.fehler{background:#fbe5e2;color:#9b2c20}.pz.offen,.pz.na{background:#eef0f2;color:#5f6b78}.pz.hinweis{background:#e6f0fa;color:#1f5f99}
 /* Offene Punkte */
 table.op{border-collapse:collapse;width:100%;font-size:.92rem}
 table.op th,table.op td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
@@ -168,6 +176,13 @@ table.op tr.done td{color:var(--grey)}table.op tr.done td.p{text-decoration:line
 <p class="note" id="ss_head">Lade …</p>
 <div class="ssw"><svg id="ss" viewBox="0 0 1100 600" role="img" aria-label="Anlagenschema der Heizungs- und Warmwasseranlage mit aktuellen Werten"></svg></div>
 <div class="ssleg"><span><i style="background:#c0392b"></i>Heizwasser Vorlauf</span><span><i style="background:#e07b24"></i>Trinkwasser warm</span><span><i style="background:repeating-linear-gradient(90deg,#283545 0 6px,transparent 6px 10px)"></i>bewegte Linie = Pumpe läuft</span><span style="color:#c0392b">rot = Messwert fehlt</span><span style="color:#8a6a00">gelb umrandet = offener Punkt</span></div>
+</details>
+
+<details class="fach" id="plaus">
+<summary>Datenqualität (Plausibilitätsprüfung)</summary>
+<p class="note" id="pl_head">Lade …</p>
+<div class="tw"><table class="pl" id="pl_tab"></table></div>
+<p class="note">Je Messtag (00:15 bis 24:00 Uhr) werden die Daten automatisch geprüft: ✓ in Ordnung · ! auffällig · ✕ unplausibel · – noch nicht prüfbar (z. B. Gesamtzähler des Folgetags fehlt) · i Hinweis. Mit der Maus auf ein Feld zeigen, um Ist- und Sollwert zu sehen. Wärme- und Strommengen sind Rechenwerte des Wärmepumpenmanagers; der Tageswert wird gegen den nächtlichen Sprung des Gesamtzählers abgeglichen.</p>
 </details>
 
 <details class="fach" id="fach">
@@ -341,6 +356,7 @@ function render(D){
 
   renderSchema(D);
   renderOP(D);
+  renderPlaus(D);
   if(HP.get('ansicht')==='schema'&&!render._sch){ render._sch=1; const d=$('schema'); d.open=true; setTimeout(()=>d.scrollIntoView({behavior:'smooth',block:'start'}),300); }
   renderZiele(D,G,az);
   renderFach(D);
@@ -438,6 +454,30 @@ function renderSchema(D){
   $('ss_head').textContent='Stand '+(L.ts?fmtDT(L.ts):'–')+' · Werte alle 15 Minuten aus dem Wärmepumpenmanager · Rechenwerte, nicht geeicht';
 }
 
+/* --- Plausibilitaet --- */
+function renderPlaus(D){
+  const P=D.plausibilitaet||[], tab=$('pl_tab'), head=$('pl_head'); if(!tab) return; tab.textContent='';
+  if(!P.length){head.textContent='Noch keine Prüfergebnisse vorhanden.';return;}
+  const tage=[...new Set(P.map(p=>p.tag))].sort().reverse().slice(0,7);
+  const pr=[]; P.forEach(p=>{if(!pr.find(x=>x.r===p.reihenfolge))pr.push({r:p.reihenfolge,n:p.pruefung,h:p.hinweis});}); pr.sort((a,b)=>a.r-b.r);
+  const sym={ok:'✓',warnung:'!',fehler:'✕',offen:'–',hinweis:'i'};
+  const fmt=t=>new Date(t+'T00:00:00').toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'});
+  const th=document.createElement('thead'), r0=document.createElement('tr');
+  const h0=document.createElement('th'); h0.textContent='Prüfung'; r0.append(h0);
+  tage.forEach(t=>{const e=document.createElement('th'); e.textContent=fmt(t); r0.append(e);}); th.append(r0);
+  const tb=document.createElement('tbody');
+  pr.forEach(q=>{ const tr=document.createElement('tr'); const c=document.createElement('td'); c.textContent=q.n;
+    const s2=document.createElement('span'); s2.className='h'; s2.textContent=q.h||''; c.append(s2); tr.append(c);
+    tage.forEach(t=>{ const x=P.find(p=>p.tag===t&&p.reihenfolge===q.r); const td=document.createElement('td'); const b=document.createElement('span');
+      const st=x?x.status:'na'; b.className='pz '+st; b.textContent=sym[st]||'–'; if(x) b.title='Ist: '+String(x.ist).replace(/(\d)\.(\d)/g,'$1,$2')+' · Soll: '+String(x.soll).replace(/(\d)\.(\d)/g,'$1,$2')+' ('+st+')'; td.append(b); tr.append(td); });
+    tb.append(tr); });
+  tab.append(th,tb);
+  // Kopfzeile: letzter vollständiger Tag
+  const heute=tage[0], gestern=tage[1];
+  const zaehl=t=>{const a=P.filter(p=>p.tag===t);return {f:a.filter(p=>p.status==='fehler').length,w:a.filter(p=>p.status==='warnung').length};};
+  if(gestern){const z=zaehl(gestern); head.textContent='Letzter vollständiger Tag ('+fmt(gestern)+'): '+(z.f||z.w?(z.f+' unplausibel, '+z.w+' auffällig.'):'alle Prüfungen in Ordnung.')+' Heute läuft die Prüfung laufend mit.';}
+  else {const z=zaehl(heute); head.textContent='Heute: '+(z.f||z.w?(z.f+' unplausibel, '+z.w+' auffällig.'):'bisher alles in Ordnung.');}
+}
 /* --- Offene Punkte --- */
 function renderOP(D){
   const P=D.offene_punkte||[], tab=$('op_tab'); if(!tab) return; tab.textContent='';
