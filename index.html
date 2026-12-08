@@ -389,11 +389,11 @@ function renderSchema(D){
   o+=ln('M1080 100H1092V530H1080','ww',false);
   // Wärmepumpen
   [1,2,3].forEach((n,i)=>{ const y=30+i*130, kw=v(W['wp'+n+'_kw']), vl=v(W['wp'+n+'_vl']), rl=v(W['wp'+n+'_rl']);
-    const inWPM=vl!==null||kw!==null&&kw>0, lauf=kw!==null&&kw>0.3;
+    const zs=wpZustand(W,n), inWPM=vl!==null||kw!==null&&kw>0, lauf=zs==='läuft', abt=zs==='Abtauung';
     o+=box(20,y,230,110,inWPM?(lauf?'':'off'):'warn');
     o+=T(36,y+28,'t1','WP '+n)+T(92,y+28,'t3','WPL-A 10.2');
     if(!inWPM){ o+=T(36,y+56,'t2 miss','nicht im WPM')+T(36,y+80,'t3','Bauteiltausch ausstehend'); }
-    else{ o+=T(36,y+56,'t2 '+(lauf?'on':'off'),lauf?('läuft · '+de(kw,1)+' kW'):'aus');
+    else{ o+=T(36,y+56,'t2 '+(lauf?'on':abt?'miss':'off'),lauf?('läuft'+(kw!==null&&kw>0?' · '+de(kw,1)+' kW':'')):abt?'Abtauung':'aus');
       o+=T(36,y+78,'t3','VL '+(vl===null?'–':de(vl,1))+' / RL '+(rl===null?'–':de(rl,1))+' °C');
       const st=v(W['wp'+n+'_starts_tag']), lz=v(W['wp'+n+'_lz_tag_h']); o+=T(36,y+98,'t3','heute '+(st===null?'–':st)+' Starts · '+(lz===null?'–':de(lz,1))+' h'); }
     o+=fan(222,y+30,lauf); o+=ring(265,y+55,false); });
@@ -454,6 +454,15 @@ function renderSchema(D){
   $('ss_head').textContent='Stand '+(L.ts?fmtDT(L.ts):'–')+' · Werte alle 15 Minuten aus dem Wärmepumpenmanager · Rechenwerte, nicht geeicht';
 }
 
+/* Zustand je WP aus Drücken und Temperaturen (der WPM liefert keinen Abtau-Status je Gerät):
+   Druckdifferenz Hoch-/Niederdruck < 1 bar = Verdichter steht; Verdichter läuft und Vorlauf kälter als Rücklauf = Abtauung (Kreisumkehr). */
+function wpZustand(W,n){
+  const hd=num(W['wp'+n+'_hd']), nd=num(W['wp'+n+'_nd']), vl=num(W['wp'+n+'_vl']), rl=num(W['wp'+n+'_rl']), kw=num(W['wp'+n+'_kw']);
+  let an=null; if(hd!==null&&nd!==null&&hd>0&&nd>0) an=(hd-nd)>=1; else if(kw!==null) an=kw>0.3;
+  if(an===null) return null; if(!an) return 'aus';
+  if(vl!==null&&rl!==null&&vl<rl-0.5) return 'Abtauung';
+  return 'läuft';
+}
 /* --- Plausibilitaet --- */
 function renderPlaus(D){
   const P=D.plausibilitaet||[], tab=$('pl_tab'), head=$('pl_head'); if(!tab) return; tab.textContent='';
@@ -570,16 +579,16 @@ function renderFach(D){
   const kg=$('fach_kpi'); kg.textContent='';
   kp.forEach(([l,v,d,u])=>{const c=document.createElement('div');c.className='k';const a=document.createElement('div');a.className='lbl';a.textContent=l;
    const b=document.createElement('div');b.className='v';if(v===null){b.classList.add('na');b.textContent=NA;}else{b.textContent=(d===null?v:de(v,d))+u; if(d===null) b.classList.add('txt');}c.append(a,b);kg.append(c);});
-  const rows=[['Vorlauf',n=>W['wp'+n+'_vl'],1,' °C'],['Rücklauf',n=>W['wp'+n+'_rl'],1,' °C'],
+  const rows=[['Zustand',n=>wpZustand(W,n),null,''],['Vorlauf',n=>W['wp'+n+'_vl'],1,' °C'],['Rücklauf',n=>W['wp'+n+'_rl'],1,' °C'],
    ['Spreizung',n=>(num(W['wp'+n+'_vl'])!==null&&num(W['wp'+n+'_rl'])!==null)?W['wp'+n+'_vl']-W['wp'+n+'_rl']:null,1,' K'],
    ['Heißgas',n=>W['wp'+n+'_hg'],1,' °C'],['Hochdruck',n=>W['wp'+n+'_hd'],2,' bar'],['Niederdruck',n=>W['wp'+n+'_nd'],2,' bar'],
-   ['Volumenstrom',n=>W['wp'+n+'_vs'],1,' l/min'],['Wärmeleistung (berechnet)',n=>W['wp'+n+'_kw'],1,' kW'],
+   ['Volumenstrom',n=>W['wp'+n+'_vs'],1,' l/min'],['Wärmeleistung (berechnet, nur bei laufendem Verdichter)',n=>wpZustand(W,n)==='läuft'?W['wp'+n+'_kw']:null,1,' kW'],
    ['Starts heute',n=>W['wp'+n+'_starts_tag'],0,''],['Laufzeit heute',n=>W['wp'+n+'_lz_tag_h'],1,' h'],['Laufzeit gesamt Heizen',n=>W['wp'+n+'_lzges_hz'],0,' h']];
   const t=$('fach_wp'); t.textContent='';
   const th=document.createElement('thead'),tr=document.createElement('tr');['','WP 1','WP 2','WP 3'].forEach(x=>{const e=document.createElement('th');e.textContent=x;tr.append(e);});th.append(tr);t.append(th);
   const tb=document.createElement('tbody');
   rows.forEach(([l,f,d,u])=>{const r=document.createElement('tr');const c0=document.createElement('td');c0.textContent=l;r.append(c0);
-   [1,2,3].forEach(n=>{const v=num(f(n));const c=document.createElement('td');if(v===null){c.className='na';c.textContent=NA;}else c.textContent=de(v,d)+u;r.append(c);});tb.append(r);});
+   [1,2,3].forEach(n=>{const raw=f(n);const c=document.createElement('td');if(d===null){c.textContent=raw||NA;if(!raw)c.className='na';r.append(c);return;}const v=num(raw);if(v===null){c.className='na';c.textContent=(l.startsWith('Wärmeleistung')&&wpZustand(W,n))?'–':NA;}else c.textContent=de(v,d)+u;r.append(c);});tb.append(r);});
   t.append(tb);
   const ch=[['Heizkreispumpe 1','p_hkp1'],['Heizkreispumpe 2','p_hkp2'],['Pufferladepumpe 1','p_plp1'],['Pufferladepumpe 2','p_plp2'],['Warmwasserladepumpe','p_wwlp'],
    ['Zirkulation','p_zirk'],['Abtauung','abtauung'],['Heizstab','nhz_aktiv'],['EVU-Sperre','evu_sperre'],['Sommerbetrieb','sommer']];
