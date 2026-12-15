@@ -407,24 +407,24 @@ function renderSchema(D){
   // TWW-Speicher
   const wwc=v(L.warmwasser_c), wws=v(W.ww_soll);
   o+=box(470,30,250,140,(wwc!==null&&wws!==null&&wwc<wws-5)?'warn':'');
-  o+=T(486,58,'t1','TWW-Speicher');
+  o+=T(486,58,'t1','Warmwasser · 2 × SBS 801 W');
   o+=`<text x="486" y="92" class="big">${wwc===null?'–':de(wwc,1)+' °C'}</text>`+T(600,92,'t3',wws===null?'':'soll '+de(wws,0)+' °C');
-  o+=T(486,118,'t3','Frischwasser-Modul · Regler UVR610');
+  o+=T(486,118,'t3','Hygiene-Durchlaufspeicher · Regelung WPM');
   o+=T(486,138,'t3','Ladepumpe '+(pWW?'an':'aus'));
-  o+=T(486,158,on(W.nhz_aktiv)?'t3 miss':'t3','Heizstab '+(on(W.nhz_aktiv)?'AN':'aus'));
+  o+=T(486,158,on(W.nhz_aktiv)?'t3 miss':'t3','Heizstäbe 2 × 4,5 kW · '+(on(W.nhz_aktiv)?'AN':'aus'));
   // Puffer
   const pc=v(L.puffer_c), ps=v(W.puffer_soll);
   o+=box(470,300,250,140,'');
-  o+=T(486,328,'t1','Puffer 1 + 2');
+  o+=T(486,328,'t1','Puffer SBP 700 E · 720 l');
   o+=`<text x="486" y="362" class="big">${pc===null?'–':de(pc,1)+' °C'}</text>`+T(600,362,'t3',ps===null?'':'soll '+de(ps,1)+' °C');
   o+=T(486,388,'t3','Ladepumpen '+(pPuf?'an':'aus'));
-  o+=T(486,408,'t3','Heizstäbe 2 × 4,5 kW · '+(on(W.nhz_aktiv)?'AN':'aus'));
+  o+=T(486,408,'t3','Heizstab 6 kW · '+(on(W.nhz_aktiv)?'AN':'aus'));
   // Warmwasser / Zirkulation
   o+=box(790,30,290,140,'warn');
   o+=T(806,58,'t1','Warmwasser & Zirkulation');
   o+=T(806,88,'t2 miss','TWW-Austritt: fehlt');
   o+=T(806,112,'t2 miss','Zirkulation RL: fehlt');
-  o+=T(806,138,'t3','Werte im Regler UVR610, nicht im ISG');
+  o+=T(806,138,'t3','nicht im WPM/ISG · eigene Fühler nötig');
   o+=T(806,158,'t3','Zielwert ≥ 60 / ≥ 55 °C');
   // Heizkreis
   const hvl=v(L.vorlauf_c), hrl=v(L.ruecklauf_c), hs=v(W.hk1_soll), spr=(hvl!==null&&hrl!==null)?hvl-hrl:v(W.spreizung);
