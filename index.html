@@ -129,7 +129,7 @@ table.op tr.done td{color:var(--grey)}table.op tr.done td.p{text-decoration:line
 
 <div class="grid">
 <div class="card"><div class="lbl">Draußen</div><div class="val" id="v_aussen">–</div><div class="sub2">Außentemperatur</div></div>
-<div class="card"><div class="lbl">Heizwasser zu den Wohnungen</div><div class="val" id="v_vorlauf">–</div><div class="sub2" id="s_vorlauf">Vorlauftemperatur</div></div>
+<div class="card"><div class="lbl">Heizwasser ab Wärmepumpen</div><div class="val" id="v_vorlauf">–</div><div class="sub2" id="s_vorlauf">Vorlauftemperatur</div></div>
 <div class="card"><div class="lbl">Warmwasser</div><div class="val" id="v_ww">–</div><div class="sub2">Temperatur im Speicher</div></div>
 <div class="card"><div class="lbl">Wärmepumpen in Betrieb</div><div class="val" id="v_wp">–</div><div class="sub2">von 3 Außengeräten</div></div>
 </div>
@@ -306,7 +306,7 @@ function render(D){
   if(L){
     setVal('v_aussen',num(L.aussentemp_c),de(L.aussentemp_c)+' °C');
     setVal('v_vorlauf',num(L.vorlauf_c),de(L.vorlauf_c)+' °C');
-    $('s_vorlauf').textContent='Vorlauf · zurück: '+(num(L.ruecklauf_c)===null?NA:de(L.ruecklauf_c)+' °C');
+    $('s_vorlauf').textContent='Anlagenvorlauf vor Mischer · zurück: '+(num(L.ruecklauf_c)===null?NA:de(L.ruecklauf_c)+' °C');
     setVal('v_ww',num(L.warmwasser_c),de(L.warmwasser_c)+' °C');
     setVal('v_wp',num(L.verdichter_aktiv),String(L.verdichter_aktiv));
   } else { ['v_aussen','v_vorlauf','v_ww','v_wp'].forEach(id=>setVal(id,null)); $('s_vorlauf').textContent='Vorlauftemperatur'; }
@@ -409,7 +409,7 @@ function renderSchema(D){
   o+=box(470,30,250,140,(wwc!==null&&wws!==null&&wwc<wws-5)?'warn':'');
   o+=T(486,58,'t1','Warmwasser · 2 × SBS 801 W');
   o+=`<text x="486" y="92" class="big">${wwc===null?'–':de(wwc,1)+' °C'}</text>`+T(600,92,'t3',wws===null?'':'soll '+de(wws,0)+' °C');
-  o+=T(486,118,'t3','Hygiene-Durchlaufspeicher · Regelung WPM');
+  o+=T(486,118,'t3','Hygienespeicher · Regelung WPM');
   o+=T(486,138,'t3','Ladepumpe '+(pWW?'an':'aus'));
   o+=T(486,158,on(W.nhz_aktiv)?'t3 miss':'t3','Heizstäbe 2 × 4,5 kW · '+(on(W.nhz_aktiv)?'AN':'aus'));
   // Puffer
@@ -428,11 +428,12 @@ function renderSchema(D){
   o+=T(806,158,'t3','Zielwert ≥ 60 / ≥ 55 °C');
   // Heizkreis
   const hvl=v(L.vorlauf_c), hrl=v(L.ruecklauf_c), hs=v(W.hk1_soll), spr=(hvl!==null&&hrl!==null)?hvl-hrl:v(W.spreizung);
-  o+=box(790,300,290,140,'');
+  o+=box(790,300,290,140,'warn');
   o+=T(806,328,'t1','Heizkreis');
-  o+=`<text x="806" y="362" class="big">${hvl===null?'–':de(hvl,1)+' °C'}</text>`+T(920,362,'t3',hs===null?'Vorlauf':'Vorlauf · soll '+de(hs,1)+' °C');
+  o+=`<text x="806" y="362" class="big">${hvl===null?'–':de(hvl,1)+' °C'}</text>`+T(920,356,'t3','Anlagen-VL')+T(920,372,'t3',hs===null?'vor Mischer':'HK-Soll '+de(hs,1)+' °C');
   o+=T(806,390,'t2','Rücklauf '+(hrl===null?'–':de(hrl,1)+' °C')+' · Spreizung '+(spr===null?'–':de(spr,1)+' K'));
-  o+=T(806,414,'t3','Pumpe '+(pHK?'läuft':'aus')+' · Stratos MAXO + Mischer');
+  o+=T(806,412,'t2 miss','Vorlauf hinter Mischer: fehlt');
+  o+=T(806,432,'t3','Pumpe '+(pHK?'läuft':'aus')+' · Stratos MAXO + Mischer');
   o+=fan(1052,328,pHK);
   // Wohnungen
   o+=box(790,480,290,100,'');
@@ -548,12 +549,12 @@ function renderZiele(D,G,az){
   // Heizkurve als Punktwolke
   const tol=hk&&hk.soll_max!==null?hk.soll_max:2;
   const col=p=>{const d=p[1]-tgt(p[0]); return d>tol?'rgba(192,57,43,.65)':(d<-tol?'rgba(47,127,193,.65)':'rgba(46,139,87,.6)');};
-  const lx=[-12,15], ds=[{type:'scatter',label:'Vorlauf Ist ('+(TAGE<=30?'Stundenmittel':'Tagesmittel')+')',data:pts.map(p=>({x:p[0],y:p[1]})),pointBackgroundColor:pts.map(col),pointBorderWidth:0,pointRadius:3,backgroundColor:'rgba(46,139,87,.6)'}];
+  const lx=[-12,15], ds=[{type:'scatter',label:'Anlagenvorlauf Ist ('+(TAGE<=30?'Stundenmittel':'Tagesmittel')+')',data:pts.map(p=>({x:p[0],y:p[1]})),pointBackgroundColor:pts.map(col),pointBorderWidth:0,pointRadius:3,backgroundColor:'rgba(46,139,87,.6)'}];
   if(hp){ ds.push({type:'line',label:'Ziel-Heizkurve',data:lx.map(x=>({x,y:tgt(x)})),borderColor:'#283545',borderWidth:2,pointRadius:0});
           ds.push({type:'line',label:'Toleranz +'+de(tol,0)+' K',data:lx.map(x=>({x,y:tgt(x)+tol})),borderColor:'#c0392b',borderDash:[6,4],borderWidth:1.5,pointRadius:0}); }
   charts.push(new Chart($('c_hk'),{type:'scatter',data:{datasets:ds},options:{maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>'außen '+de(c.raw.x)+' °C → Vorlauf '+de(c.raw.y)+' °C'}}},
     scales:{x:{type:'linear',min:-12,max:15,title:{display:true,text:'Außentemperatur °C'}},y:{title:{display:true,text:'Vorlauf °C'},suggestedMin:20,suggestedMax:40}}}}));
-  note('n_hk',pts.length?[{t:'Grün: im Ziel · Rot: mehr als '+de(tol,0)+' K über der Ziel-Heizkurve · Blau: deutlich darunter. Warmwasserladung ausgeblendet, soweit erkennbar.'}]:[{sw:'miss',t:'Keine Wertepaare Außen-/Vorlauftemperatur im Zeitraum',warn:true}]);
+  note('n_hk',pts.length?[{t:'Grün: im Ziel · Rot: mehr als '+de(tol,0)+' K über der Ziel-Heizkurve · Blau: deutlich darunter. Warmwasserladung ausgeblendet, soweit erkennbar.'},{sw:'miss',t:'Gemessen wird der Anlagenvorlauf vor dem Mischer. Der Vorlauf hinter dem Mischer zu den Wohnungen wird noch nicht erfasst, Abweichungen nach oben sind daher nur eingeschränkt aussagekräftig.',warn:true}]:[{sw:'miss',t:'Keine Wertepaare Außen-/Vorlauftemperatur im Zeitraum',warn:true}]);
 
   // Wärme kumuliert vs. Plan
   const zp=Z.find(z=>z.schluessel==='waerme_plan'); const pl=zp?planTag(zp):null; let ca=0,cp=0;
@@ -570,8 +571,8 @@ function planTag(z){ const p=z.parameter||{}, hm=p.heizung_monat||[], ww=(p.ww_j
 function renderFach(D){
   const W=D.detail_aktuell||{};
   const betr={0:'Notbetrieb',1:'Bereitschaft',2:'Programmbetrieb',3:'Komfort',4:'Eco',5:'Warmwasser'};
-  const kp=[['Heizungsdruck',num(W.heizdruck_bar),2,' bar'],['Vorlauf Soll (HK 1)',num(W.hk1_soll),1,' °C'],['Vorlauf Abweichung',num(W.vl_abw_soll),1,' K'],
-   ['Spreizung Anlage',num(W.spreizung),1,' K'],['Puffer Soll',num(W.puffer_soll),1,' °C'],['Warmwasser Soll',num(W.ww_soll),1,' °C'],
+  const kp=[['Heizungsdruck',num(W.heizdruck_bar),2,' bar'],['Vorlauf Soll (HK 1)',num(W.hk1_soll),1,' °C'],['Abweichung Anlagen-VL zu HK-Soll',num(W.vl_abw_soll),1,' K'],
+   ['Spreizung Anlage (VL/RL)',num(W.spreizung),1,' K'],['Puffer Soll',num(W.puffer_soll),1,' °C'],['Warmwasser Soll',num(W.ww_soll),1,' °C'],
    ['Heizkurve Steigung HK 1',num(W.par_hk1_steigung),2,''],['Raumsoll Komfort / Eco',(num(W.par_hk1_komfort)!==null?de(W.par_hk1_komfort)+' / '+de(W.par_hk1_eco)+' °C':null),null,''],
    ['Betriebsart',(num(W.par_betriebsart)!==null?(betr[W.par_betriebsart]||String(W.par_betriebsart)):null),null,''],['Sommerbetrieb ab',num(W.par_sommer_temp),1,' °C'],
    ['Abtauungen heute',num(W.abtau_tag),0,''],['EVU-Sperre heute',num(W.evu_sperre_tag_h),1,' h'],['Heizstab heute',num(W.nhz_tag_h),1,' h'],
@@ -616,7 +617,7 @@ function drawFach(){
   fcharts.push(new Chart($('c_abtau'),{type:'bar',data:{labels:L,datasets:ds},options:{maintainAspectRatio:false,plugins:{gapShade:{bands:B},legend:{position:'bottom'}},
    scales:{y:{beginAtZero:true,title:{display:true,text:'Anzahl'}},y2:{position:'right',beginAtZero:true,grid:{drawOnChartArea:false},title:{display:true,text:'Stunden'}}}}})); fin('n_abtau',ds);
   ds=legendMissing([{label:'Spreizung Vorlauf/Rücklauf (K)',data:G.map(g=>val(g,'spreizung_mittel_k')),borderColor:'#e07b24',backgroundColor:'#e07b24',pointRadius:2},
-   {label:'Vorlauf Ist minus Soll (K)',data:G.map(g=>val(g,'vl_abweichung_mittel_k')),borderColor:'#2f7fc1',backgroundColor:'#2f7fc1',pointRadius:2}]);
+   {label:'Anlagen-VL minus HK-Soll (K)',data:G.map(g=>val(g,'vl_abweichung_mittel_k')),borderColor:'#2f7fc1',backgroundColor:'#2f7fc1',pointRadius:2}]);
   fcharts.push(new Chart($('c_spreiz'),{type:'line',data:{labels:L,datasets:ds},options:{maintainAspectRatio:false,spanGaps:false,plugins:{gapShade:{bands:B},legend:{position:'bottom'}},scales:{y:{title:{display:true,text:'Kelvin'}}}}})); fin('n_spreiz',ds);
 }
 
