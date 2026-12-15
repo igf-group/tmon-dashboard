@@ -399,9 +399,9 @@ function renderSchema(D){
     o+=fan(222,y+30,lauf); o+=ring(265,y+55,false); });
   // Sammelvorlauf + Ventil
   const sv=v(W.vl_sammel_roh);
-  o+=ring(316,215,sv===null);
-  o+=T(300,248,sv===null?'t3 miss':'t3','Sammel-VL '+(sv===null?'fehlt':de(sv,1)+' °C'));
-  o+=T(300,266,'t3','Anlage-VL '+(t(L.vorlauf_c)||'–'));
+  o+=ring(316,215,false);
+  o+=T(300,248,'t3',sv===null?'Sammel-VL: Ersatzwert':'Sammel-VL '+de(sv,1)+' °C');
+  o+=T(300,266,'t3',(sv===null?'Ø WP-Vorlauf ':'Anlage-VL ')+(t(L.vorlauf_c)||'–'));
   o+=`<polygon points="366,215 380,201 394,215 380,229" fill="#fff" stroke="#283545" stroke-width="1.6"/>`;
   o+=T(398,192,'t3',pWW?'→ Warmwasser laden':(pPuf?'→ Heizen':'Bereitschaft'));
   // TWW-Speicher
