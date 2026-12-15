@@ -427,13 +427,13 @@ function renderSchema(D){
   o+=T(806,138,'t3','nicht im WPM/ISG · eigene Fühler nötig');
   o+=T(806,158,'t3','Zielwert ≥ 60 / ≥ 55 °C');
   // Heizkreis
-  const hvl=v(L.vorlauf_c), hrl=v(L.ruecklauf_c), hs=v(W.hk1_soll), spr=(hvl!==null&&hrl!==null)?hvl-hrl:v(W.spreizung);
-  o+=box(790,300,290,140,'warn');
-  o+=T(806,328,'t1','Heizkreis');
-  o+=`<text x="806" y="362" class="big">${hvl===null?'–':de(hvl,1)+' °C'}</text>`+T(920,356,'t3','Anlagen-VL')+T(920,372,'t3',hs===null?'vor Mischer':'HK-Soll '+de(hs,1)+' °C');
-  o+=T(806,390,'t2','Rücklauf '+(hrl===null?'–':de(hrl,1)+' °C')+' · Spreizung '+(spr===null?'–':de(spr,1)+' K'));
-  o+=T(806,412,'t2 miss','Vorlauf hinter Mischer: fehlt');
-  o+=T(806,432,'t3','Pumpe '+(pHK?'läuft':'aus')+' · Stratos MAXO + Mischer');
+  const hvl=v(L.vorlauf_c), hrl=v(L.ruecklauf_c), h2=v(W.hk2_ist), h2s=v(W.hk2_soll);
+  o+=box(790,300,290,140,h2===null?'warn':'');
+  o+=T(806,328,'t1','Heizkreis · Wohnungen');
+  if(h2!==null){ o+=`<text x="806" y="362" class="big">${de(h2,1)+' °C'}</text>`+T(920,356,'t3','Vorlauf hinter Mischer')+T(920,372,'t3',h2s===null?'':'soll '+de(h2s,1)+' °C'); }
+  else { o+=`<text x="806" y="362" class="big">–</text>`+T(920,356,'t3 miss','Vorlauf hinter Mischer')+T(920,372,'t3 miss','fehlt'); }
+  o+=T(806,392,'t3','Anlagen-VL (Ø WP) '+(hvl===null?'–':de(hvl,1)+' °C')+' · RL '+(hrl===null?'–':de(hrl,1)+' °C'));
+  o+=T(806,412,'t3','Pumpe '+(pHK?'läuft':'aus')+' · Stratos MAXO + Mischer');
   o+=fan(1052,328,pHK);
   // Wohnungen
   o+=box(790,480,290,100,'');
@@ -571,9 +571,9 @@ function planTag(z){ const p=z.parameter||{}, hm=p.heizung_monat||[], ww=(p.ww_j
 function renderFach(D){
   const W=D.detail_aktuell||{};
   const betr={0:'Notbetrieb',1:'Bereitschaft',2:'Programmbetrieb',3:'Komfort',4:'Eco',5:'Warmwasser'};
-  const kp=[['Heizungsdruck',num(W.heizdruck_bar),2,' bar'],['Vorlauf Soll (HK 1)',num(W.hk1_soll),1,' °C'],['Abweichung Anlagen-VL zu HK-Soll',num(W.vl_abw_soll),1,' K'],
+  const kp=[['Heizungsdruck',num(W.heizdruck_bar),2,' bar'],['Vorlauf hinter Mischer (HK 2)',num(W.hk2_ist),1,' °C'],['Vorlauf Soll HK 2 (Wohnungen)',num(W.hk2_soll),1,' °C'],['Vorlauf Soll HK 1 (Puffer)',num(W.hk1_soll),1,' °C'],['Abweichung Anlagen-VL zu HK-Soll',num(W.vl_abw_soll),1,' K'],
    ['Spreizung Anlage (VL/RL)',num(W.spreizung),1,' K'],['Puffer Soll',num(W.puffer_soll),1,' °C'],['Warmwasser Soll',num(W.ww_soll),1,' °C'],
-   ['Heizkurve Steigung HK 1',num(W.par_hk1_steigung),2,''],['Raumsoll Komfort / Eco',(num(W.par_hk1_komfort)!==null?de(W.par_hk1_komfort)+' / '+de(W.par_hk1_eco)+' °C':null),null,''],
+   ['Heizkurve Steigung HK 1 / HK 2',(num(W.par_hk1_steigung)!==null?de(W.par_hk1_steigung,2)+' / '+(num(W.par_hk2_steigung)===null?'–':de(W.par_hk2_steigung,2)):null),null,''],['Raumsoll Komfort / Eco',(num(W.par_hk1_komfort)!==null?de(W.par_hk1_komfort)+' / '+de(W.par_hk1_eco)+' °C':null),null,''],
    ['Betriebsart',(num(W.par_betriebsart)!==null?(betr[W.par_betriebsart]||String(W.par_betriebsart)):null),null,''],['Sommerbetrieb ab',num(W.par_sommer_temp),1,' °C'],
    ['Abtauungen heute',num(W.abtau_tag),0,''],['EVU-Sperre heute',num(W.evu_sperre_tag_h),1,' h'],['Heizstab heute',num(W.nhz_tag_h),1,' h'],
    ['Arbeitszahl 12 Mon. (WPM)',num(W.wpm_az_12m),2,'']];
