@@ -333,9 +333,9 @@ function render(D){
     for(let t=t0;t<=t1;t+=Q) P.push({t,v:m.get(t)||null}); P.forEach((p,i)=>{if(!p.v) bands.push({i,kind:'none'});}); }
   const tds=legendMissing([
     {label:'Draußen',data:P.map(p=>p.v?num(p.v.aussentemp_c):null),borderColor:'#2f7fc1',backgroundColor:'#2f7fc1'},
-    {label:'Heizwasser (Vorlauf)',data:P.map(p=>p.v?num(p.v.vorlauf_c):null),borderColor:'#e07b24',backgroundColor:'#e07b24'},
+    {label:'Heizwasser zu den Wohnungen',data:P.map(p=>p.v?num(p.v.vorlauf_hk2):null),borderColor:'#e07b24',backgroundColor:'#e07b24'},
     {label:'Warmwasser',data:P.map(p=>p.v?num(p.v.warmwasser_c):null),borderColor:'#8e44ad',backgroundColor:'#8e44ad'},
-    {label:'Vorlauf Soll',data:P.map(p=>p.v?num(p.v.vorlauf_soll):null),borderColor:'#e07b24',backgroundColor:'#e07b24',borderDash:[6,4],borderWidth:1.5},
+    {label:'Heizwasser Soll',data:P.map(p=>p.v?num(p.v.vorlauf_soll):null),borderColor:'#e07b24',backgroundColor:'#e07b24',borderDash:[6,4],borderWidth:1.5},
     {label:'Warmwasser Soll',data:P.map(p=>p.v?num(p.v.ww_soll):null),borderColor:'#8e44ad',backgroundColor:'#8e44ad',borderDash:[6,4],borderWidth:1.5}]);
   charts.push(new Chart($('c_temp'),{type:'line',data:{labels:P.map(p=>new Date(p.t).toLocaleString('de-DE',{weekday:'short',hour:'2-digit',minute:'2-digit'})),datasets:tds},
     options:{maintainAspectRatio:false,spanGaps:false,elements:{point:{radius:0},line:{borderWidth:2,tension:.25}},interaction:{mode:'index',intersect:false},
@@ -549,12 +549,12 @@ function renderZiele(D,G,az){
   // Heizkurve als Punktwolke
   const tol=hk&&hk.soll_max!==null?hk.soll_max:2;
   const col=p=>{const d=p[1]-tgt(p[0]); return d>tol?'rgba(192,57,43,.65)':(d<-tol?'rgba(47,127,193,.65)':'rgba(46,139,87,.6)');};
-  const lx=[-12,15], ds=[{type:'scatter',label:'Anlagenvorlauf Ist ('+(TAGE<=30?'Stundenmittel':'Tagesmittel')+')',data:pts.map(p=>({x:p[0],y:p[1]})),pointBackgroundColor:pts.map(col),pointBorderWidth:0,pointRadius:3,backgroundColor:'rgba(46,139,87,.6)'}];
+  const lx=[-12,15], ds=[{type:'scatter',label:'Vorlauf hinter Mischer ('+(TAGE<=30?'Stundenmittel':'Tagesmittel')+')',data:pts.map(p=>({x:p[0],y:p[1]})),pointBackgroundColor:pts.map(col),pointBorderWidth:0,pointRadius:3,backgroundColor:'rgba(46,139,87,.6)'}];
   if(hp){ ds.push({type:'line',label:'Ziel-Heizkurve',data:lx.map(x=>({x,y:tgt(x)})),borderColor:'#283545',borderWidth:2,pointRadius:0});
           ds.push({type:'line',label:'Toleranz +'+de(tol,0)+' K',data:lx.map(x=>({x,y:tgt(x)+tol})),borderColor:'#c0392b',borderDash:[6,4],borderWidth:1.5,pointRadius:0}); }
   charts.push(new Chart($('c_hk'),{type:'scatter',data:{datasets:ds},options:{maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>'außen '+de(c.raw.x)+' °C → Vorlauf '+de(c.raw.y)+' °C'}}},
     scales:{x:{type:'linear',min:-12,max:15,title:{display:true,text:'Außentemperatur °C'}},y:{title:{display:true,text:'Vorlauf °C'},suggestedMin:20,suggestedMax:40}}}}));
-  note('n_hk',pts.length?[{t:'Grün: im Ziel · Rot: mehr als '+de(tol,0)+' K über der Ziel-Heizkurve · Blau: deutlich darunter. Warmwasserladung ausgeblendet, soweit erkennbar.'},{sw:'miss',t:'Gemessen wird der Anlagenvorlauf vor dem Mischer. Der Vorlauf hinter dem Mischer zu den Wohnungen wird noch nicht erfasst, Abweichungen nach oben sind daher nur eingeschränkt aussagekräftig.',warn:true}]:[{sw:'miss',t:'Keine Wertepaare Außen-/Vorlauftemperatur im Zeitraum',warn:true}]);
+  note('n_hk',pts.length?[{t:'Grün: im Ziel · Rot: mehr als '+de(tol,0)+' K über der Ziel-Heizkurve · Blau: deutlich darunter.'},{t:'Gemessen wird der Vorlauf hinter dem Mischer (Heizkreis 2, Wohnungen); Werte ab 03.12.2026 aus dem Home-Assistant-Verlauf nachgetragen.'}]:[{sw:'miss',t:'Keine Wertepaare Außen-/Vorlauftemperatur im Zeitraum',warn:true}]);
 
   // Wärme kumuliert vs. Plan
   const zp=Z.find(z=>z.schluessel==='waerme_plan'); const pl=zp?planTag(zp):null; let ca=0,cp=0;
@@ -571,7 +571,7 @@ function planTag(z){ const p=z.parameter||{}, hm=p.heizung_monat||[], ww=(p.ww_j
 function renderFach(D){
   const W=D.detail_aktuell||{};
   const betr={0:'Notbetrieb',1:'Bereitschaft',2:'Programmbetrieb',3:'Komfort',4:'Eco',5:'Warmwasser'};
-  const kp=[['Heizungsdruck',num(W.heizdruck_bar),2,' bar'],['Vorlauf hinter Mischer (HK 2)',num(W.hk2_ist),1,' °C'],['Vorlauf Soll HK 2 (Wohnungen)',num(W.hk2_soll),1,' °C'],['Vorlauf Soll HK 1 (Puffer)',num(W.hk1_soll),1,' °C'],['Abweichung Anlagen-VL zu HK-Soll',num(W.vl_abw_soll),1,' K'],
+  const kp=[['Heizungsdruck',num(W.heizdruck_bar),2,' bar'],['Vorlauf hinter Mischer (HK 2)',num(W.hk2_ist),1,' °C'],['Vorlauf Soll HK 2 (Wohnungen)',num(W.hk2_soll),1,' °C'],['Vorlauf Soll HK 1 (Puffer)',num(W.hk1_soll),1,' °C'],['Abweichung Vorlauf HK 2 zu Soll',(num(W.hk2_ist)!==null&&num(W.hk2_soll)!==null?W.hk2_ist-W.hk2_soll:null),1,' K'],
    ['Spreizung Anlage (VL/RL)',num(W.spreizung),1,' K'],['Puffer Soll',num(W.puffer_soll),1,' °C'],['Warmwasser Soll',num(W.ww_soll),1,' °C'],
    ['Heizkurve Steigung HK 1 / HK 2',(num(W.par_hk1_steigung)!==null?de(W.par_hk1_steigung,2)+' / '+(num(W.par_hk2_steigung)===null?'–':de(W.par_hk2_steigung,2)):null),null,''],['Raumsoll Komfort / Eco',(num(W.par_hk1_komfort)!==null?de(W.par_hk1_komfort)+' / '+de(W.par_hk1_eco)+' °C':null),null,''],
    ['Betriebsart',(num(W.par_betriebsart)!==null?(betr[W.par_betriebsart]||String(W.par_betriebsart)):null),null,''],['Sommerbetrieb ab',num(W.par_sommer_temp),1,' °C'],
@@ -617,7 +617,7 @@ function drawFach(){
   fcharts.push(new Chart($('c_abtau'),{type:'bar',data:{labels:L,datasets:ds},options:{maintainAspectRatio:false,plugins:{gapShade:{bands:B},legend:{position:'bottom'}},
    scales:{y:{beginAtZero:true,title:{display:true,text:'Anzahl'}},y2:{position:'right',beginAtZero:true,grid:{drawOnChartArea:false},title:{display:true,text:'Stunden'}}}}})); fin('n_abtau',ds);
   ds=legendMissing([{label:'Spreizung Vorlauf/Rücklauf (K)',data:G.map(g=>val(g,'spreizung_mittel_k')),borderColor:'#e07b24',backgroundColor:'#e07b24',pointRadius:2},
-   {label:'Anlagen-VL minus HK-Soll (K)',data:G.map(g=>val(g,'vl_abweichung_mittel_k')),borderColor:'#2f7fc1',backgroundColor:'#2f7fc1',pointRadius:2}]);
+   {label:'Vorlauf hinter Mischer minus Soll (K)',data:G.map(g=>val(g,'vl_abweichung_mittel_k')),borderColor:'#2f7fc1',backgroundColor:'#2f7fc1',pointRadius:2}]);
   fcharts.push(new Chart($('c_spreiz'),{type:'line',data:{labels:L,datasets:ds},options:{maintainAspectRatio:false,spanGaps:false,plugins:{gapShade:{bands:B},legend:{position:'bottom'}},scales:{y:{title:{display:true,text:'Kelvin'}}}}})); fin('n_spreiz',ds);
 }
 
