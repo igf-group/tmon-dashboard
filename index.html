@@ -601,7 +601,7 @@ function renderZiele(D,G,az){
     else if(z.status==='offen'){ txt='kein Messwert'; h='Nachweis manuell / Messung vor Ort'; bw='offen'; }
     else if(z.schluessel==='heizkurve'){ const d=mean(pts.map(p=>p[1]-tgt(p[0]))); if(d!==null){ txt=(d>=0?'Ø +':'Ø ')+de(d,1)+' K zur Heizkurve'; h=pts.length+(TAGE<=30?' Stundenwerte':' Tageswerte')+', '+Math.round(100*pts.filter(p=>p[1]-tgt(p[0])>(z.soll_max??2)).length/pts.length)+' % über Toleranz'; bw=d>(z.soll_max??2)?'bad':'ok'; } }
     else if(z.schluessel==='spreizung'){ const wv=mean(DT.map(t=>num(t.wp_spreizung_lauf_k))), ev2=mean(DT.map(t=>num(t.spreizung_mittel_k)));
-      txt='Heizkreis: nicht messbar'; h='Kein Rücklauffühler im Heizkreis. Ersatzgrößen am Wärmeerzeuger: Spreizung WP im Lauf Ø '+(wv===null?'–':de(wv,1)+' K')+' · Ø WP-Vorlauf zu Anlagenrücklauf '+(ev2===null?'–':de(ev2,1)+' K')+' (nicht mit dem Heizkreis-Zielwert vergleichbar)'; bw='na'; }
+      txt='Heizkreis: nicht messbar'; h='Kein Rücklauffühler im Heizkreis. Ersatzgrößen am Wärmeerzeuger: Spreizung WP im Lauf Ø '+(wv===null?'–':de(wv,1)+' K')+' · Ø WP-Vorlauf zu Anlagenrücklauf '+(ev2===null?'–':de(ev2,1)+' K')+' (nicht mit dem Heizkreis-Zielwert vergleichbar)'; bw='offen'; }
     else if(z.schluessel==='arbeitszahl_hz'||z.schluessel==='arbeitszahl_ww'){ const hz=z.schluessel==='arbeitszahl_hz', p=z.parameter||{}; let w=0,s=0,n=0;
       G.forEach(g=>{ if(!g.r||g.kind) return; const ta=num(g.r.aussentemp_mittel_c); if(hz&&p.aussen_min_c!==undefined&&(ta===null||ta<p.aussen_min_c||ta>p.aussen_max_c)) return;
         const wk=num(hz?g.r.waerme_heizen_kwh:g.r.waerme_ww_kwh), sk=num(hz?g.r.strom_wp_heizen_kwh:g.r.strom_wp_ww_kwh); if(wk===null||!sk) return; w+=wk; s+=sk; n++; });
@@ -652,7 +652,7 @@ function renderFach(D){
   const betr={0:'Notbetrieb',1:'Bereitschaft',2:'Programmbetrieb',3:'Komfort',4:'Eco',5:'Warmwasser'};
   const kp=[['Heizungsdruck',W.heizdruck_bar,2,' bar'],['Vorlauf hinter Mischer (HK 2)',W.hk2_ist,1,' °C'],['Vorlauf Soll HK 2 (Wohnungen)',W.hk2_soll,1,' °C'],['Vorlauf Soll HK 1 (Puffer)',W.hk1_soll,1,' °C'],['Abweichung Vorlauf HK 2 zu Soll',(num(W.hk2_ist)!==null&&num(W.hk2_soll)!==null?W.hk2_ist-W.hk2_soll:null),1,' K'],
    ['Erzeugerspreizung (Ø WP-Vorlauf − Anlagenrücklauf)',W.spreizung,1,' K'],['Heizkreisspreizung','nicht messbar (kein Rücklauffühler im Heizkreis)',null,''],['Puffer Soll',W.puffer_soll,1,' °C'],['Warmwasser Soll',W.ww_soll,1,' °C'],
-   ['Warmwasser-Austritt (ESERA)',W.tww_austritt,1,' °C'],['Zirkulationsrücklauf (ESERA)',W.zirk_rl,1,' °C'],
+   ['Warmwasser-Austritt (ESERA)',W.tww_austritt===undefined?'Fühler in Vorbereitung':W.tww_austritt,W.tww_austritt===undefined?null:1,W.tww_austritt===undefined?'':' °C'],['Zirkulationsrücklauf (ESERA)',W.zirk_rl===undefined?'Fühler in Vorbereitung':W.zirk_rl,W.zirk_rl===undefined?null:1,W.zirk_rl===undefined?'':' °C'],
    ['Heizkurve Steigung HK 1 / HK 2',(num(W.par_hk1_steigung)!==null?de(W.par_hk1_steigung,2)+' / '+(num(W.par_hk2_steigung)===null?'–':de(W.par_hk2_steigung,2)):null),null,''],['Raumsoll Komfort / Eco',(num(W.par_hk1_komfort)!==null?de(W.par_hk1_komfort)+' / '+de(W.par_hk1_eco)+' °C':null),null,''],
    ['Betriebsart',(num(W.par_betriebsart)!==null?(betr[W.par_betriebsart]||String(W.par_betriebsart)):null),null,''],['Sommerbetrieb ab',W.par_sommer_temp,1,' °C'],
    ['Abtauungen heute',W.abtau_tag,0,''],['EVU-Sperre heute',W.evu_sperre_tag_h,1,' h'],['Heizstab heute',W.nhz_tag_h,1,' h'],
@@ -725,7 +725,7 @@ function drawFach(){
     const bd=document.createElement('tbody');
     G.slice().reverse().forEach(g=>{ const r=document.createElement('tr'); const c0=document.createElement('td'); c0.textContent=new Date(g.tag+'T00:00:00').toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'})+(g.kind==='part'?' *':''); r.append(c0);
       [['hk2_mittel',1,' °C'],['hk2_min',1,' °C'],['hk2_max',1,' °C'],['hk2_spanne',1,' K'],['hk2_stdabw',1,' K'],['hk2_soll_mittel',1,' °C'],['vl_abweichung_mittel_k',1,' K'],['hk2_abw_max',1,' K'],['hk2_abw_min',1,' K'],['hk2_anteil_abw_2k',0,' %']].forEach(([key,d,u])=>{
-        const c=document.createElement('td'), v=val(g,key); if(v===null){c.className='na';c.textContent='–';} else {c.textContent=(key!=='hk2_anteil_abw_2k'&&key.indexOf('abw')>=0&&v>0?'+':'')+de(v,d)+u; if((key==='hk2_spanne'&&v>8)||(key==='hk2_anteil_abw_2k'&&v>25)) c.className='hi';} r.append(c); });
+        const c=document.createElement('td'), v=val(g,key); if(v===null){c.className='na';c.textContent='–';} else {c.textContent=((key.startsWith('hk2_abw')||key==='vl_abweichung_mittel_k')&&v>0?'+':'')+de(v,d)+u; if((key==='hk2_spanne'&&v>8)||(key==='hk2_anteil_abw_2k'&&v>25)) c.className='hi';} r.append(c); });
       bd.append(r); });
     tb.append(bd); }
   drawKombi();
