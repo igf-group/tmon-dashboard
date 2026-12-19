@@ -158,6 +158,15 @@ table.op tr.done td{color:var(--grey)}table.op tr.done td.p{text-decoration:line
 </h2>
 <div class="card"><div class="chart"><canvas id="c_temp"></canvas></div><div class="gapnote" id="n_temp"></div></div>
 
+<div id="pv_sec" style="display:none">
+<h2><span id="pv_h">Photovoltaik</span>
+<span class="seg" id="seg_pv"><button type="button" data-p="48">48 h</button><button type="button" data-p="168">7 Tage</button><button type="button" data-p="720">30 Tage</button></span>
+</h2>
+<div class="grid" id="pv_kpi"></div>
+<div class="card" style="margin-top:14px"><div class="chart"><canvas id="c_pv"></canvas></div><div class="gapnote" id="n_pv"></div></div>
+<div class="card" style="margin-top:14px"><h3 style="margin:0 0 8px;font-size:.98rem">PV-Ertrag je Tag</h3><div class="chart"><canvas id="c_pvtag"></canvas></div><div class="gapnote" id="n_pvtag"></div></div>
+</div>
+
 <h2>Wärme und Strom je Tag
 <span class="seg"><a href="#" data-t="7">7 Tage</a><a href="#" data-t="30">30 Tage</a><a href="#" data-t="365">1 Jahr</a></span>
 </h2>
@@ -349,6 +358,7 @@ function render(D){
   note('n_az',dayNote(G).concat(G.some(g=>g.kind==='part')?[{t:'Unvollständige Tage ohne Arbeitszahl, da nicht aussagekräftig.'}]:[]));
 
   drawTemp();
+  drawPV();
 
   const ds3=legendMissing([
     {label:'Wärme erzeugt (kWh)',data:G.map(g=>g.r?(num(g.r.waerme_heizen_kwh)===null&&num(g.r.waerme_ww_kwh)===null?null:(g.r.waerme_heizen_kwh||0)+(g.r.waerme_ww_kwh||0)):null),backgroundColor:'#e07b24',borderColor:'#e07b24'},
@@ -371,7 +381,39 @@ function render(D){
 
 
 /* --- Zeitreihe für Zeitraum p (Stunden): 48 h aus 15-min-Werten, 7/30 Tage aus Stundenmitteln --- */
-let TP=48, KP=48, tchart=null, kchart=null;
+let TP=48, KP=48, PP=48, tchart=null, kchart=null, pchart=null, ptchart=null;
+/* --- Photovoltaik (2 FoxESS-Wechselrichter, ab 19.12.2026) --- */
+function drawPV(){
+  const D=FD; if(!D) return; const W=D.detail_aktuell||{}; const sec=$('pv_sec');
+  const has=('wr1_p_ac' in W)||('wr2_p_ac' in W)||(D.pv_tage||[]).length>0; sec.style.display=has?'':'none'; if(!has) return;
+  segInit('seg_pv',()=>PP,p=>{PP=p;drawPV();}); segMark('seg_pv',PP);
+  const n=k=>num(W[k]); const sum=(...a)=>{a=a.filter(v=>v!==null);return a.length?a.reduce((x,y)=>x+y,0):null;};
+  const pv=sum(n('wr1_p_pv'),n('wr2_p_pv')), et=sum(n('wr1_e_tag'),n('wr2_e_tag')), eg=sum(n('wr1_e_ges'),n('wr2_e_ges'));
+  const nz=(W.wr1_netz_w===null||W.wr1_netz_w===undefined||isNaN(+W.wr1_netz_w))?null:+W.wr1_netz_w;
+  const st=x=>{x=num(x); if(x===null) return NA; return (x&64)?'Störung':(x&4)?'in Betrieb':(x&1)?'Standby':'Status '+x;};
+  const kp=[['PV-Leistung jetzt',pv===null?null:de(pv/1000,2)+' kW','WR 1: '+(n('wr1_p_pv')===null?NA:de(n('wr1_p_pv')/1000,2)+' kW')+' · WR 2: '+(n('wr2_p_pv')===null?NA:de(n('wr2_p_pv')/1000,2)+' kW')],
+    ['PV-Ertrag heute',et===null?null:de(et,1)+' kWh','WR 1: '+(n('wr1_e_tag')===null?NA:de(n('wr1_e_tag'),1))+' · WR 2: '+(n('wr2_e_tag')===null?NA:de(n('wr2_e_tag'),1))+' kWh'],
+    ['PV-Ertrag gesamt',eg===null?null:de(eg,0)+' kWh','seit Inbetriebnahme, Zähler der Wechselrichter'],
+    ['Netz (Zähler am WR 1)',nz===null?null:(nz<0?'Bezug ':'Einspeisung ')+de(Math.abs(nz)/1000,1)+' kW','Messumfang noch zu klären · WR 1: '+st(W.wr1_status)+' · WR 2: '+st(W.wr2_status)]];
+  const g=$('pv_kpi'); g.textContent='';
+  kp.forEach(([l,v,sub])=>{const c=document.createElement('div');c.className='card';const a=document.createElement('div');a.className='lbl';a.textContent=l;
+    const b=document.createElement('div');b.className='val'+(v===null?' na':'');b.textContent=v===null?NA:v;const d=document.createElement('div');d.className='sub2';d.textContent=sub;c.append(a,b,d);g.append(c);});
+  if(pchart){pchart.destroy();pchart=null;} if(ptchart){ptchart.destroy();ptchart=null;}
+  const {P,bands,lab,fine}=series(D,PP); const gv=(x,k)=>x.v&&x.v[k]!==null&&x.v[k]!==undefined&&!isNaN(+x.v[k])?+x.v[k]/1000:null;
+  const t0=P.findIndex(x=>x.v&&(x.v.pv_w!==null&&x.v.pv_w!==undefined||x.v.netz_w!==null&&x.v.netz_w!==undefined)); const Q2=t0<0?[]:P.slice(t0), L2=t0<0?[]:lab.slice(t0), B2=bands.filter(b=>b.i>=Math.max(t0,0)).map(b=>({i:b.i-t0,kind:b.kind}));
+  $('pv_h').textContent='Photovoltaik – letzte '+pName(PP);
+  const ds=[{label:'PV-Leistung beide WR (kW)',data:Q2.map(x=>gv(x,'pv_w')),borderColor:'#d39e00',backgroundColor:'rgba(211,158,0,.25)',fill:true,borderWidth:2},
+    {label:'Netz: + Einspeisung / − Bezug (kW)',data:Q2.map(x=>gv(x,'netz_w')),borderColor:'#2f7fc1',backgroundColor:'#2f7fc1',borderWidth:1.5}];
+  if(fine) ds.push({label:'WR 1 (kW)',data:Q2.map(x=>gv(x,'wr1_pv_w')),borderColor:'#e07b24',backgroundColor:'#e07b24',borderDash:[4,3],borderWidth:1.2},{label:'WR 2 (kW)',data:Q2.map(x=>gv(x,'wr2_pv_w')),borderColor:'#8e44ad',backgroundColor:'#8e44ad',borderDash:[4,3],borderWidth:1.2});
+  pchart=new Chart($('c_pv'),{type:'line',data:{labels:L2,datasets:ds},options:{maintainAspectRatio:false,spanGaps:false,elements:{point:{radius:0},line:{tension:fine?.2:0}},interaction:{mode:'index',intersect:false},
+    plugins:{gapShade:{bands:B2},legend:{position:'bottom'},tooltip:{callbacks:{label:c=>c.dataset.label.replace(' (kW)','')+': '+(c.raw===null?'–':de(c.raw,2)+' kW')}}},scales:{x:{ticks:{maxTicksLimit:8}},y:{title:{display:true,text:'kW'}}}}});
+  note('n_pv',[{t:'Werte direkt aus den Wechselrichtern (FoxESS, Modbus), erfasst seit 19.12.2026.'},{t:'Netzleistung vom Zähler am WR 1 – ob er den gesamten Netzanschluss misst, ist noch zu klären.'},fine?null:{t:'Stundenmittel'}]);
+  const T=D.pv_tage||[]; const tl=T.map(t=>new Date(t.tag+'T00:00:00').toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}));
+  ptchart=new Chart($('c_pvtag'),{type:'bar',data:{labels:tl,datasets:[{label:'WR 1 (kWh)',data:T.map(t=>num(t.wr1_kwh)),backgroundColor:'#e07b24',stack:'s'},{label:'WR 2 (kWh)',data:T.map(t=>num(t.wr2_kwh)),backgroundColor:'#8e44ad',stack:'s'},
+    {type:'line',label:'Netzbezug ca. (kWh)',data:T.map(t=>num(t.bezug_kwh_ca)),borderColor:'#2f7fc1',backgroundColor:'#2f7fc1',pointRadius:2,stack:'l1'},{type:'line',label:'Einspeisung ca. (kWh)',data:T.map(t=>num(t.einspeisung_kwh_ca)),borderColor:'#2e8b57',backgroundColor:'#2e8b57',pointRadius:2,stack:'l2'}]},
+    options:{maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>c.dataset.label.replace(' (kWh)','')+': '+(c.raw===null?'–':de(c.raw,1)+' kWh')}}},scales:{x:{stacked:true},y:{stacked:true,beginAtZero:true,title:{display:true,text:'kWh je Tag'}}}}});
+  note('n_pvtag',[{t:'Tagesertrag laut Wechselrichter. Netzbezug und Einspeisung sind Näherungen aus den 15-min-Leistungswerten (kein geeichter Zählerstand).'},T.some(t=>t.n<96)?{sw:'part',t:'Erster Tag nur teilweise erfasst.'}:null]);
+}
 function series(D,p){
   const fine=p<=48, V=fine?(D.verlauf||[]):(D.verlauf_h||[]), step=fine?Q:3600000; const P=[], bands=[];
   if(V.length){ const m=new Map(V.map(v=>[Math.round(new Date(v.ts)/step)*step,v])); const t1=Math.round(new Date(V[V.length-1].ts)/step)*step, t0=Math.max(Math.round(new Date(V[0].ts)/step)*step,t1-p*3600000);
